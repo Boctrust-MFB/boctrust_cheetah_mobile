@@ -124,58 +124,62 @@ extension ContactVerification on ConsumerState {
                           flow: TestOtpFlow.identifierVerification,
                           controller: otpController,
                         ),
-                        Wrap(
+                        Row(
                           spacing: 8,
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            TextButton(
-                              onPressed: canResend
-                                  ? () async {
-                                      final data = state.data;
-                                      if (data == null ||
-                                          data.identifier.trim().isEmpty) {
-                                        return;
-                                      }
-                                      setSheetState(
-                                        () => keepOtpStepVisible = true,
-                                      );
-                                      otpController.clear();
-                                      final notifier = modalRef.read(
-                                        identifierVerificationProvider.notifier,
-                                      );
-                                      if (phone) {
-                                        await notifier.initiatePhone(
-                                          data.identifier,
-                                          data.phoneVerificationChannel ??
-                                              channel,
-                                        );
-                                      } else {
-                                        await notifier.initiateEmail(
-                                          data.identifier,
-                                        );
-                                      }
-                                      if (!sheetContext.mounted) return;
-                                      final resent = modalRef.read(
-                                        identifierVerificationProvider,
-                                      );
-                                      setSheetState(() {
-                                        if (resent.data?.stage ==
-                                            IdentifierVerificationStage
-                                                .awaitingOtp) {
-                                          codeSentAt = DateTime.now().toUtc();
-                                        } else {
-                                          // A failed resend has no code to
-                                          // verify: return to the field,
-                                          // which keeps the error message.
-                                          keepOtpStepVisible = false;
+                            Flexible(
+                              child: TextButton(
+                                onPressed: canResend
+                                    ? () async {
+                                        final data = state.data;
+                                        if (data == null ||
+                                            data.identifier.trim().isEmpty) {
+                                          return;
                                         }
-                                      });
-                                    }
-                                  : null,
-                              child: Text(
-                                canResend || expired
-                                    ? 'Resend code'
-                                    : 'Resend code in '
-                                          '${cooldownLeft.inSeconds + 1}s',
+                                        setSheetState(
+                                          () => keepOtpStepVisible = true,
+                                        );
+                                        otpController.clear();
+                                        final notifier = modalRef.read(
+                                          identifierVerificationProvider
+                                              .notifier,
+                                        );
+                                        if (phone) {
+                                          await notifier.initiatePhone(
+                                            data.identifier,
+                                            data.phoneVerificationChannel ??
+                                                channel,
+                                          );
+                                        } else {
+                                          await notifier.initiateEmail(
+                                            data.identifier,
+                                          );
+                                        }
+                                        if (!sheetContext.mounted) return;
+                                        final resent = modalRef.read(
+                                          identifierVerificationProvider,
+                                        );
+                                        setSheetState(() {
+                                          if (resent.data?.stage ==
+                                              IdentifierVerificationStage
+                                                  .awaitingOtp) {
+                                            codeSentAt = DateTime.now().toUtc();
+                                          } else {
+                                            // A failed resend has no code to
+                                            // verify: return to the field,
+                                            // which keeps the error message.
+                                            keepOtpStepVisible = false;
+                                          }
+                                        });
+                                      }
+                                    : null,
+                                child: Text(
+                                  canResend || expired
+                                      ? 'Resend code'
+                                      : 'Resend code in '
+                                            '${cooldownLeft.inSeconds + 1}s',
+                                ),
                               ),
                             ),
                             TextButton(
