@@ -1,9 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
-import 'package:shorebird_code_push/shorebird_code_push.dart';
 
 import 'shorebird_patch_controller.dart';
 
@@ -87,34 +87,41 @@ class _BannerContent extends ConsumerWidget {
           size: 20,
           color: colors.onSecondaryContainer,
         );
-        if (state.failureReason == UpdateFailureReason.unknown) {
-          action = TextButton(
-            onPressed: () => unawaited(controller.retry()),
-            child: const Text('Retry'),
-          );
-        }
+        action = TextButton(
+          onPressed: () => unawaited(controller.retry()),
+          child: const Text('Retry'),
+        );
     }
 
-    return Material(
-      color: colors.secondaryContainer,
-      child: Padding(
-        padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top),
+    final overlay =
+        ThemeData.estimateBrightnessForColor(colors.secondaryContainer) ==
+            Brightness.dark
+        ? SystemUiOverlayStyle.light
+        : SystemUiOverlayStyle.dark;
+
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: overlay,
+      child: Material(
+        color: colors.secondaryContainer,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 48),
-            child: Row(
-              children: [
-                leading,
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Semantics(
-                    liveRegion: true,
-                    child: Text(message, style: style),
+          padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: Row(
+                children: [
+                  leading,
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Semantics(
+                      liveRegion: true,
+                      child: Text(message, style: style),
+                    ),
                   ),
-                ),
-                if (action != null) ...[const SizedBox(width: 8), action],
-              ],
+                  if (action != null) ...[const SizedBox(width: 8), action],
+                ],
+              ),
             ),
           ),
         ),

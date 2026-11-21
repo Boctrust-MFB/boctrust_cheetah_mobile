@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shorebird_code_push/shorebird_code_push.dart';
 
@@ -21,8 +22,9 @@ class ShorebirdPatchService {
   /// if any. Awaiting it rethrows an [UpdateException].
   Future<void>? earlyDownload;
 
-  /// False for debug, profile, `flutter run`, plain builds, web, and any
-  /// build without shorebird.yaml.
+  /// False unless the build was made with `shorebird release` or
+  /// `shorebird preview` (debug, profile, `flutter run`, plain `flutter build`,
+  /// and web are all false).
   bool get isAvailable => _updater.isAvailable;
 
   Future<UpdateStatus> checkForUpdate() =>
@@ -39,6 +41,7 @@ class ShorebirdPatchService {
   /// false, and a second call starts nothing.
   void startEarly() {
     if (earlyCheck != null || !isAvailable) return;
+    debugPrint('[shorebird] early check started');
     final check = checkForUpdate();
     final download = check.then((status) {
       if (status == UpdateStatus.outdated) return update();

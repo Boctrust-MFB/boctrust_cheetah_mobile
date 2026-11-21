@@ -85,11 +85,9 @@ class ShorebirdPatchController extends Notifier<ShorebirdPatchState> {
     ).whenComplete(() => _inFlight = null);
   }
 
-  /// Retries only after an unknown failure; other states are left alone.
+  /// Retries only from the failed state; other states are left alone.
   Future<void> retry() {
-    final s = state;
-    if (s.phase == ShorebirdPatchPhase.failed &&
-        s.failureReason == UpdateFailureReason.unknown) {
+    if (state.phase == ShorebirdPatchPhase.failed) {
       return check();
     }
     return _inFlight ?? Future<void>.value();
@@ -113,13 +111,8 @@ class ShorebirdPatchController extends Notifier<ShorebirdPatchState> {
     try {
       final service = _service;
       final early = adoptEarly ? service.earlyCheck : null;
-      // A resume recheck keeps the visible phase, so the banner does not
-      // flicker; only a failed banner gives way to checking.
-      if (adoptEarly ||
-          state.phase == ShorebirdPatchPhase.failed ||
-          state.phase == ShorebirdPatchPhase.current) {
-        _set(ShorebirdPatchPhase.checking);
-      }
+      // Only failed is visible here; checking hides it while we recheck.
+      _set(ShorebirdPatchPhase.checking);
       final status = await (early ?? service.checkForUpdate());
       if (!ref.mounted) return;
       await _apply(
@@ -134,7 +127,10 @@ class ShorebirdPatchController extends Notifier<ShorebirdPatchState> {
   }
 
   void _fail(UpdateException e) {
-    if (e.reason == UpdateFailureReason.installFailed) {
+    // installFailed: the newest patch is already marked bad. noUpdate: nothing
+    // to install. Retrying cannot help either, so no banner.
+    if (e.reason == UpdateFailureReason.installFailed ||
+        e.reason == UpdateFailureReason.noUpdate) {
       _set(ShorebirdPatchPhase.current);
     } else {
       _set(ShorebirdPatchPhase.failed, reason: e.reason);
