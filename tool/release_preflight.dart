@@ -183,10 +183,7 @@ void _checkEnv(
 void _checkShorebird() {
   final f = File('shorebird.yaml');
   if (!f.existsSync()) {
-    _warn(
-      'shorebird.yaml is missing: Shorebird is not set up, so this build '
-      'cannot receive patches',
-    );
+    _fail('shorebird.yaml is missing: this build could not receive patches');
     return;
   }
   final autoUpdateOff = RegExp(

@@ -66,6 +66,7 @@ flutter:
     - assets/img/onboarding/
     - assets/font/
     - assets/json/
+    - shorebird.yaml
 
   fonts:
     - family: PlusJakartaSans
