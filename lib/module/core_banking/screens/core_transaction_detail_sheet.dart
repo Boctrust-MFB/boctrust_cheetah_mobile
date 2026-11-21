@@ -91,12 +91,14 @@ Future<void> showCoreTransactionDetailSheet(
                     : amount == null
                     ? 'Unavailable'
                     : '${credit ? '+' : '-'}$amount',
-                style: Theme.of(sheet).textTheme.headlineMedium?.copyWith(
-                  color: credit && !row.reversed
-                      ? colors.successText
-                      : colors.textPrimary,
-                  fontWeight: FontWeight.w700,
-                ),
+                style: Theme.of(sheet).textTheme.headlineMedium
+                    ?.copyWith(
+                      color: credit && !row.reversed
+                          ? colors.successText
+                          : colors.textPrimary,
+                      fontWeight: FontWeight.w700,
+                    )
+                    .figures,
               ),
               if (row.reversed) ...[
                 const SizedBox(height: BocSpace.sm),

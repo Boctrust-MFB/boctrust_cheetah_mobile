@@ -20,7 +20,7 @@ class TransactionSummaryDetails extends StatelessWidget {
         Text(
           summary.amountDisplay,
           textAlign: TextAlign.center,
-          style: theme.textTheme.headlineSmall,
+          style: theme.textTheme.headlineSmall?.figures,
         ),
         for (final (label, value) in summary.lines)
           Padding(

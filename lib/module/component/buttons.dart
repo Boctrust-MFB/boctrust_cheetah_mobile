@@ -191,13 +191,15 @@ class _ButtonLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final icon = this.icon;
-    if (icon == null) return Text(label, textAlign: TextAlign.center);
+    if (icon == null) {
+      return MoneyAwareText(label, textAlign: TextAlign.center);
+    }
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         Icon(icon, size: 18),
         const SizedBox(width: BocSpace.xs),
-        Flexible(child: Text(label, textAlign: TextAlign.center)),
+        Flexible(child: MoneyAwareText(label, textAlign: TextAlign.center)),
       ],
     );
   }
