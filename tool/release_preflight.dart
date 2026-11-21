@@ -180,6 +180,24 @@ void _checkEnv(
   }
 }
 
+void _checkShorebird() {
+  final f = File('shorebird.yaml');
+  if (!f.existsSync()) {
+    _warn(
+      'shorebird.yaml is missing: Shorebird is not set up, so this build '
+      'cannot receive patches',
+    );
+    return;
+  }
+  final autoUpdateOff = RegExp(
+    r'^auto_update:\s*false\s*(#.*)?$',
+    multiLine: true,
+  ).hasMatch(f.readAsStringSync());
+  if (!autoUpdateOff) {
+    _fail('shorebird.yaml must set auto_update: false (the app owns patches)');
+  }
+}
+
 Future<void> _checkArtifact(String path, Map<String, String>? staging) async {
   if (!File(path).existsSync()) {
     _fail('Artifact not found: $path');
@@ -284,6 +302,7 @@ Future<void> main(List<String> args) async {
 
   stdout.writeln('Checking $envPath (keys only, values never printed)');
   _checkEnv(prod, staging, crashlyticsApproved, allowNoCore: allowNoCore);
+  _checkShorebird();
   if (artifact != null) {
     stdout.writeln('Inspecting artifact $artifact');
     await _checkArtifact(artifact, staging);

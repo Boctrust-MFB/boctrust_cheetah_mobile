@@ -6,6 +6,7 @@ import 'app.dart';
 import 'app/app_router.dart';
 import 'app/error_handlers.dart';
 import 'app/services.dart';
+import 'app/update/shorebird_patch_service.dart';
 import 'helper/fcm_service.dart';
 import 'helper/firebase_bootstrap.dart';
 import 'helper/local_notification_service.dart';
@@ -14,6 +15,8 @@ import 'module/app_flow/app_ui.dart' show BocBrandMark;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Never awaited: the Shorebird patch check must not delay startup.
+  shorebirdPatchService.startEarly();
   final earlyErrors = EarlyErrorBuffer()..install();
   AppBootstrap.initialize();
   // Cached while the native splash shows, so Flutter's first splash frame
