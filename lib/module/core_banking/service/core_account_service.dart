@@ -90,6 +90,30 @@ class CoreAccountService {
     endpoint: CoreApiEndpoints.bankAccountUnfreezeTemplate,
   );
 
+  static const _tierLabel = ApiCallLabel(
+    feature: 'accounts',
+    action: 'refresh_tier',
+    stage: 'submit',
+    endpoint: CoreApiEndpoints.customerTier,
+  );
+
+  /// Has Core copy the caller's current KYC tier onto their accounts. Safe
+  /// to repeat; a 404 means no account is open yet.
+  Future<ServiceResponse<Object?>> refreshTier() async {
+    final api = _api;
+    if (api == null) {
+      return const ServiceResponse(
+        status: ServiceStatus.blocked,
+        message: _coreUnavailable,
+      );
+    }
+    return api.patchData<Object?>(
+      CoreApiEndpoints.customerTier,
+      parser: (json) => json,
+      requestExtra: {apiCallLabelKey: _tierLabel},
+    );
+  }
+
   Future<NotifierState<CustomerBankAccountsData>> getBankAccounts() async {
     final api = _api;
     if (api == null) return const NotifierState.blocked(_coreUnavailable);

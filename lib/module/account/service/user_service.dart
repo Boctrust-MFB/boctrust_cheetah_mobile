@@ -6,6 +6,7 @@ import '../../../app/network.dart';
 import '../../../app/services.dart';
 import '../model/profile_image_model.dart';
 import '../model/user_profile_model.dart';
+import '../model/user_restrictions_model.dart';
 import '../model/user_tier_model.dart';
 
 final userServiceProvider = Provider<UserService>(
@@ -34,6 +35,22 @@ class UserService {
     stage: 'get_upload_url',
     endpoint: ApiEndpoints.profileImageSignedUrl,
   );
+
+  static const _ownRestrictionsLabel = ApiCallLabel(
+    feature: 'account',
+    action: 'view_restrictions',
+    stage: 'load',
+    endpoint: ApiEndpoints.ownRestrictions,
+  );
+
+  Future<NotifierState<UserRestrictionsData>> getOwnRestrictions() async =>
+      NotifierState.fromResponse(
+        await _api.getData<UserRestrictionsData>(
+          ApiEndpoints.ownRestrictions,
+          parser: UserRestrictionsData.fromJson,
+          requestExtra: {apiCallLabelKey: _ownRestrictionsLabel},
+        ),
+      );
 
   Future<NotifierState<UserOwnProfileData>> getOwnProfile() async =>
       NotifierState.fromResponse(

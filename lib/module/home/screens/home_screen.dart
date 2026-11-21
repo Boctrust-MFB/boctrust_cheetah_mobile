@@ -12,6 +12,7 @@ import '../../../app/feature_capability.dart';
 import '../../../app/services.dart';
 import '../../../app/theme.dart';
 import '../../../utils/utils.dart';
+import '../../account/model/user_restrictions_model.dart';
 import '../../account/provider/user_providers.dart';
 import '../../account/screens/contact_verification.dart';
 import '../../app_flow/app_ui.dart';
@@ -26,6 +27,7 @@ import '../../core_banking/screens/account_freeze_flow.dart';
 import '../../core_banking/screens/frozen_account_banner.dart';
 import '../../core_banking/screens/core_transaction_detail_sheet.dart';
 import '../../kyc/model/kyc_contact_requirement.dart';
+import '../../notifications/provider/user_notification_providers.dart';
 import '../../onboarding/provider/auth_session_provider.dart';
 import '../model/user_home_model.dart';
 import '../provider/home_provider.dart';
@@ -67,6 +69,19 @@ extension HomeScreenParts on FlowPageState {
         ref.read(customerBankAccountsProvider.notifier).load,
       );
     }
+    final restrictionsState = ref.watch(userRestrictionsProvider);
+    final unreadState = ref.watch(unreadNotificationCountProvider);
+    if (restrictionsState.status == ServiceStatus.idle && session != null) {
+      Future<void>.microtask(ref.read(userRestrictionsProvider.notifier).load);
+    }
+    if (unreadState.status == ServiceStatus.idle && session != null) {
+      Future<void>.microtask(
+        ref.read(unreadNotificationCountProvider.notifier).load,
+      );
+    }
+    ref.watch(coreTierSyncProvider);
+    final unread = unreadState.data ?? 0;
+    final restrictions = restrictionsState.data;
 
     final displayName = profile?.displayName ?? 'BOCTRUST customer';
     final firstName = profile?.firstName?.trim().isNotEmpty == true
@@ -99,10 +114,18 @@ extension HomeScreenParts on FlowPageState {
       onSectionSelected: goSection,
       actions: [
         IconButton(
-          tooltip: 'Notifications',
-          onPressed: () =>
-              Navigator.of(context).pushNamed(AppRoutes.notifications),
-          icon: const Icon(IconsaxPlusLinear.notification),
+          tooltip: unread > 0
+              ? 'Notifications, $unread unread'
+              : 'Notifications',
+          onPressed: () async {
+            await Navigator.of(context).pushNamed(AppRoutes.notifications);
+            await ref.read(unreadNotificationCountProvider.notifier).load();
+          },
+          icon: Badge(
+            isLabelVisible: unread > 0,
+            label: Text(unread > 99 ? '99+' : '$unread'),
+            child: const Icon(IconsaxPlusLinear.notification),
+          ),
         ),
         const SizedBox(width: BocSpace.xs),
       ],
@@ -114,6 +137,8 @@ extension HomeScreenParts on FlowPageState {
             ref.read(userTierProvider.notifier).load(),
             ref.read(userHomeProvider.notifier).load(),
             ref.read(customerBankAccountsProvider.notifier).load(),
+            ref.read(userRestrictionsProvider.notifier).load(),
+            ref.read(unreadNotificationCountProvider.notifier).load(),
             if (accountNumber != null &&
                 ref
                     .read(
@@ -156,6 +181,16 @@ extension HomeScreenParts on FlowPageState {
                     ref.read(userTierProvider.notifier).load(),
                   ]);
                 },
+              ),
+              const SizedBox(height: BocSpace.md),
+            ],
+            if (restrictions != null && restrictions.hasAnyRestriction) ...[
+              ApiStateCard(
+                title: restrictions.isAccountRestricted
+                    ? 'Your account is restricted'
+                    : 'Transactions are restricted',
+                message: restrictionMessage(restrictions),
+                tone: ApiStateTone.warning,
               ),
               const SizedBox(height: BocSpace.md),
             ],
@@ -1009,4 +1044,27 @@ class _HomeLimitLine extends StatelessWidget {
       ),
     );
   }
+}
+
+/// What a restriction means for the customer, with the reason when given.
+String restrictionMessage(UserRestrictionsData r) {
+  final locked = r.lockedUntil;
+  final base = r.isAccountRestricted
+      ? switch (r.accountStatus) {
+          'locked' when locked != null =>
+            'Your account is locked until '
+                '${DateFormat('d MMM, h:mm a').format(locked)}.',
+          'locked' => 'Your account is locked.',
+          'suspended' => 'Your account is suspended.',
+          'deactivated' => 'Your account is deactivated.',
+          _ => 'Your account is not active.',
+        }
+      : switch (r.transactionStatus) {
+          'pnd' =>
+            'Debits are paused on your account. You can still receive money.',
+          _ => 'You cannot make transactions right now.',
+        };
+  final reason = r.isAccountRestricted ? r.accountReason : r.transactionReason;
+  final detail = reason == null || reason.trim().isEmpty ? '' : ' $reason';
+  return '$base$detail Contact support if you need help.';
 }

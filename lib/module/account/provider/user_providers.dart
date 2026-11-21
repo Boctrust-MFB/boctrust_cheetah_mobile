@@ -1,8 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/services.dart';
+import '../../../app/session_scoped_notifier.dart';
 import '../model/profile_image_model.dart';
 import '../model/user_profile_model.dart';
+import '../model/user_restrictions_model.dart';
 import '../model/user_tier_model.dart';
 import '../service/user_service.dart';
 
@@ -151,4 +153,21 @@ class ProfileImageSignedUrlNotifier
     _inFlight = false;
     state = const NotifierState.idle();
   }
+}
+
+final userRestrictionsProvider =
+    NotifierProvider<
+      UserRestrictionsNotifier,
+      NotifierState<UserRestrictionsData>
+    >(UserRestrictionsNotifier.new);
+
+/// Account and transaction restrictions, shown as a banner on Home.
+class UserRestrictionsNotifier
+    extends SessionScopedNotifier<UserRestrictionsData> {
+  @override
+  String get failureMessage => 'Unable to load your account status.';
+
+  @override
+  Future<NotifierState<UserRestrictionsData>> fetch() =>
+      ref.read(userServiceProvider).getOwnRestrictions();
 }

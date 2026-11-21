@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../app/feature_capability.dart';
 import '../../../app/services.dart';
 import '../../../app/session_scoped_notifier.dart';
+import '../../account/provider/user_providers.dart';
 import '../../onboarding/provider/auth_session_provider.dart';
 import '../model/bank_product_models.dart';
 import '../model/customer_bank_account_models.dart';
@@ -69,3 +73,30 @@ class CoreBankProductsNotifier
   Future<NotifierState<List<CoreBankProduct>>> fetch() =>
       ref.read(coreAccountServiceProvider).getBankProducts();
 }
+
+/// Keeps Core's account tier in step with the User Service KYC tier: each
+/// time the signed-in user's tier is seen at a new value, Core is asked once
+/// to re-sync. Watched from Home.
+final coreTierSyncProvider = Provider<void>((ref) {
+  final userId = ref.watch(
+    authSessionProvider.select((session) => session?.userId),
+  );
+  final tier = ref.watch(
+    userTierProvider.select((s) => s.data?.currentTierSummary.tier),
+  );
+  if (userId == null || tier == null) return;
+  if (!ref.watch(configuredApiBackendsProvider).contains(ApiBackend.core)) {
+    return;
+  }
+  final key = '$userId:$tier';
+  if (_syncedTiers.add(key)) {
+    unawaited(
+      ref.read(coreAccountServiceProvider).refreshTier().then((result) {
+        // A failure is retried the next time the tier is seen.
+        if (result.status != ServiceStatus.success) _syncedTiers.remove(key);
+      }),
+    );
+  }
+});
+
+final _syncedTiers = <String>{};

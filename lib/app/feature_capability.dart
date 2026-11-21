@@ -103,8 +103,8 @@ const _withdrawalBankAccountById =
 const _completeUtilityBillUpload =
     '/users/me/kyc/utility-bill/{verificationId}/complete';
 
+// Live in production: catalogue reads plus Core's single PIN-bearing POST.
 const _billPayment = CapabilityRequirement(
-  stagingOnly: true,
   operations: {
     (
       backend: ApiBackend.core,
@@ -267,14 +267,12 @@ const capabilityRequirements = <FeatureCapability, CapabilityRequirement>{
   // enrolled biometric.
   FeatureCapability.biometricLogin: CapabilityRequirement(localOnly: true),
   FeatureCapability.biometricTransfers: CapabilityRequirement(localOnly: true),
-  // Core mobile banking, verified on staging before release. Staged
+  // Core mobile banking, live in production since 21 November 2026. Staged
   // transfers initiate, collect the PIN and any OTP, then finalize; only
   // finalize moves money and it waits on `transferAuthorizationReadyProvider`.
-  // Bill payments use Core's single POST when their staging capability is on.
   // BOCTRUST uses the customer name enquiry with Boctrust MFB's code, but
   // moves money through the intrabank routes.
   FeatureCapability.boctrustTransfers: CapabilityRequirement(
-    stagingOnly: true,
     operations: {
       (
         backend: ApiBackend.user,
@@ -335,7 +333,6 @@ const capabilityRequirements = <FeatureCapability, CapabilityRequirement>{
     },
   ),
   FeatureCapability.interbankTransfers: CapabilityRequirement(
-    stagingOnly: true,
     operations: {
       (
         backend: ApiBackend.user,
@@ -402,9 +399,8 @@ const capabilityRequirements = <FeatureCapability, CapabilityRequirement>{
   ),
   // Freezing and unfreezing one of the customer's own accounts. Core stops
   // debits; balance and history stay readable. Unfreezing needs the PIN and a
-  // sent code, so staging only until the contract is confirmed live.
+  // sent code.
   FeatureCapability.freezeAccount: CapabilityRequirement(
-    stagingOnly: true,
     operations: {
       (
         backend: ApiBackend.core,
@@ -435,7 +431,6 @@ const capabilityRequirements = <FeatureCapability, CapabilityRequirement>{
   ),
   // Live summary of one account.
   FeatureCapability.coreAccountActivity: CapabilityRequirement(
-    stagingOnly: true,
     operations: {
       (
         backend: ApiBackend.core,
@@ -446,7 +441,6 @@ const capabilityRequirements = <FeatureCapability, CapabilityRequirement>{
   ),
   // PDF statement of one of the customer's accounts, saved on the device.
   FeatureCapability.accountStatement: CapabilityRequirement(
-    stagingOnly: true,
     operations: {
       (
         backend: ApiBackend.core,
@@ -458,7 +452,6 @@ const capabilityRequirements = <FeatureCapability, CapabilityRequirement>{
   // The customer's SmartSave and Fixed Deposit plans, read only. Amounts are
   // Naira decimal strings, as Core documents them.
   FeatureCapability.savingsPlansView: CapabilityRequirement(
-    stagingOnly: true,
     operations: {
       (
         backend: ApiBackend.core,
@@ -477,9 +470,8 @@ const capabilityRequirements = <FeatureCapability, CapabilityRequirement>{
       ),
     },
   ),
-  // Topping up a plan from Boc Flex. Moves money, so staging only.
+  // Topping up a plan from Boc Flex. Moves money.
   FeatureCapability.savingsPlanDeposit: CapabilityRequirement(
-    stagingOnly: true,
     operations: {
       (
         backend: ApiBackend.core,
@@ -488,9 +480,8 @@ const capabilityRequirements = <FeatureCapability, CapabilityRequirement>{
       ),
     },
   ),
-  // Withdrawing a plan early into Boc Flex. Moves money, so staging only.
+  // Withdrawing a plan early into Boc Flex. Moves money.
   FeatureCapability.savingsPlanWithdraw: CapabilityRequirement(
-    stagingOnly: true,
     operations: {
       (
         backend: ApiBackend.core,
@@ -499,10 +490,8 @@ const capabilityRequirements = <FeatureCapability, CapabilityRequirement>{
       ),
     },
   ),
-  // Deleting an empty plan; an open one is cancelled. No money moves, but the
-  // contract is unverified, so staging only.
+  // Deleting an empty plan; an open one is cancelled. No money moves.
   FeatureCapability.savingsPlanDelete: CapabilityRequirement(
-    stagingOnly: true,
     operations: {
       (
         backend: ApiBackend.core,
@@ -511,10 +500,8 @@ const capabilityRequirements = <FeatureCapability, CapabilityRequirement>{
       ),
     },
   ),
-  // Creating a SmartSave or Fixed Deposit plan. Core funds it from Boc Flex,
-  // so staging only.
+  // Creating a SmartSave or Fixed Deposit plan. Core funds it from Boc Flex.
   FeatureCapability.smartSaveCreate: CapabilityRequirement(
-    stagingOnly: true,
     operations: {
       (
         backend: ApiBackend.core,
@@ -534,7 +521,6 @@ const capabilityRequirements = <FeatureCapability, CapabilityRequirement>{
     },
   ),
   FeatureCapability.fixedDepositCreate: CapabilityRequirement(
-    stagingOnly: true,
     operations: {
       (
         backend: ApiBackend.core,
@@ -555,7 +541,6 @@ const capabilityRequirements = <FeatureCapability, CapabilityRequirement>{
   ),
   // The customer's BocFlex interest summary and accrual history, read only.
   FeatureCapability.flexInterestView: CapabilityRequirement(
-    stagingOnly: true,
     operations: {
       (
         backend: ApiBackend.core,
@@ -583,7 +568,6 @@ const capabilityRequirements = <FeatureCapability, CapabilityRequirement>{
   // then a bodyless finalize. Moves no money, so the transfer gate does not
   // apply. Viewing needs only the GET above.
   FeatureCapability.transactionLimitsEdit: CapabilityRequirement(
-    stagingOnly: true,
     operations: {
       (
         backend: ApiBackend.core,
@@ -619,7 +603,6 @@ const capabilityRequirements = <FeatureCapability, CapabilityRequirement>{
   ),
   // The Payments history is the Flex account's own transactions.
   FeatureCapability.transactionHistory: CapabilityRequirement(
-    stagingOnly: true,
     operations: {
       (
         backend: ApiBackend.core,
@@ -636,7 +619,6 @@ const capabilityRequirements = <FeatureCapability, CapabilityRequirement>{
   // Live history of one account. Rows stay unshown until their item schema
   // is confirmed; only whether the period has activity is displayed.
   FeatureCapability.coreAccountHistory: CapabilityRequirement(
-    stagingOnly: true,
     operations: {
       (
         backend: ApiBackend.core,
@@ -647,7 +629,6 @@ const capabilityRequirements = <FeatureCapability, CapabilityRequirement>{
   ),
   // The photo is read on the device; Core only verifies the recipient name.
   FeatureCapability.scanToPay: CapabilityRequirement(
-    stagingOnly: true,
     operations: {
       (
         backend: ApiBackend.core,
@@ -660,7 +641,6 @@ const capabilityRequirements = <FeatureCapability, CapabilityRequirement>{
   FeatureCapability.data: _billPayment,
   FeatureCapability.bills: _billPayment,
   FeatureCapability.beneficiaries: CapabilityRequirement(
-    stagingOnly: true,
     operations: {
       (
         backend: ApiBackend.core,
@@ -732,22 +712,12 @@ extension FeatureAvailabilityX on FeatureAvailability {
 /// 7 October 2026 (Kenechukwu), revised 10 October to the Swagger, the source
 /// of truth: the transaction PIN goes to `{reference}/pin/verify` and the OTP
 /// to `{reference}/otp/verify`, each answering 401 when wrong; finalize has
-/// no body and carries no credential. [transferAuthorizationReady] still
-/// keeps it to staging.
+/// no body and carries no credential.
 const kTransferAuthorizationEvidenceReady = true;
 
-/// Transfer PIN authorization is never ready outside staging; production
-/// activation is a separate release decision.
-bool transferAuthorizationReady({
-  required bool evidenceReady,
-  required bool staging,
-}) => evidenceReady && staging;
-
 /// Every transfer PIN submit path checks this first. While false, no
-/// PIN-authorized transfer is sent.
+/// PIN-authorized transfer is sent. Open in every build since
+/// 21 November 2026.
 final transferAuthorizationReadyProvider = Provider<bool>(
-  (ref) => transferAuthorizationReady(
-    evidenceReady: kTransferAuthorizationEvidenceReady,
-    staging: ref.watch(stagingModeProvider),
-  ),
+  (ref) => kTransferAuthorizationEvidenceReady,
 );

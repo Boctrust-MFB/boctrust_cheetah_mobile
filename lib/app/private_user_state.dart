@@ -14,6 +14,7 @@ import '../module/home/provider/home_provider.dart';
 import '../module/kyc/provider/kyc_configuration_provider.dart';
 import '../module/kyc/provider/kyc_providers.dart';
 import '../module/kyc/provider/kyc_status_provider.dart';
+import '../module/notifications/provider/user_notification_providers.dart';
 import '../module/savings/service/savings_reminder_service.dart';
 import '../module/send/provider/transaction_provider.dart';
 
@@ -24,6 +25,9 @@ void clearPrivateUserState(Ref ref) {
   ref.read(userProfileProvider.notifier).clear();
   ref.read(userTierProvider.notifier).clear();
   ref.read(userHomeProvider.notifier).clear();
+  ref.read(userRestrictionsProvider.notifier).clear();
+  ref.read(userNotificationsProvider.notifier).clear();
+  ref.read(unreadNotificationCountProvider.notifier).clear();
   ref.read(customerBankAccountsProvider.notifier).clear();
   ref.read(coreBankProductsProvider.notifier).clear();
   ref.read(coreTransferAttemptProvider.notifier).clear();

@@ -6,6 +6,10 @@ abstract final class CoreApiEndpoints {
   static const bankAccounts = '/me/bank-accounts';
   static const bankProducts = '/bank-products';
 
+  /// Re-syncs the caller's KYC tier onto their Core accounts. No body; safe
+  /// to call at any time, 404 before any account is opened.
+  static const customerTier = '/me/customer-biodata/tier';
+
   /// One of the caller's accounts; [accountNumber] is one path segment.
   static String bankAccount(String accountNumber) =>
       '$bankAccounts/${Uri.encodeComponent(accountNumber)}';

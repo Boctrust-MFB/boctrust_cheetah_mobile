@@ -25,6 +25,17 @@ abstract final class ApiEndpoints {
   static const ownTier = '/users/me/tier';
   static const ownHome = '/users/me/home';
   static const profileImageSignedUrl = '/users/me/profile-image/signed-url';
+  static const ownRestrictions = '/users/me/restrictions';
+
+  /// The in-app notification inbox. Delete is a soft delete.
+  static const notifications = '/users/me/notifications';
+  static const notificationsUnreadCount = '$notifications/unread-count';
+  static const notificationsMarkAllRead = '$notifications/mark-all-read';
+  static const notificationTemplate = '$notifications/{id}';
+  static const notificationReadTemplate = '$notifications/{id}/read';
+  static String notification(String id) =>
+      '$notifications/${Uri.encodeComponent(id)}';
+  static String notificationRead(String id) => '${notification(id)}/read';
 
   static const banks = '/users/banks';
   static const withdrawalBankAccounts = '/users/me/withdrawal-bank-accounts';
