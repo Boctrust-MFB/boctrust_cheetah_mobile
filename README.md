@@ -21,7 +21,7 @@ which screens and actions a build can offer.
 | Configuration | [`lib/app/services.dart`](lib/app/services.dart), [`.env.example`](.env.example) |
 | Firebase setup | [`firebase.json`](firebase.json), [`lib/firebase_options.dart`](lib/firebase_options.dart) |
 | Store update policy | [`lib/app/update/`](lib/app/update), [release runbook](docs/app-update-release-runbook.md) |
-| Shorebird | Planned; no project integration is tracked yet. See [Shorebird status](#shorebird-status). |
+| Shorebird | Patch updater and status banner in code; app not yet registered with Shorebird. See [Shorebird status](#shorebird-status). |
 
 ## Setup
 
@@ -174,12 +174,17 @@ the JSON schema, version rules, store checks, and rollback procedure.
 
 ### Shorebird status
 
-Shorebird integration is planned. This repository does not currently contain
-a `shorebird.yaml`, Shorebird updater integration, or a Shorebird release or
-patch workflow. The update feature above checks **full app releases** in Google
-Play and the App Store; it does not download Shorebird patches. Document
-Shorebird setup and patch delivery here after the release configuration and
-patch process are added to the repository.
+Shorebird patch updates are in the code: the app checks for patches at launch
+and on foreground return, and shows a status banner. The app is not yet
+registered with Shorebird. Before the first Shorebird release:
+
+1. Run `shorebird init` to create `shorebird.yaml`.
+2. Set `auto_update: false` in `shorebird.yaml`.
+
+Then follow the [Shorebird code push](docs/app-update-release-runbook.md#shorebird-code-push)
+section of the runbook for release and patch commands, banner behavior, and
+the patch verification checklist. Patches never satisfy a required store
+update; the store update check above is separate.
 
 ## Routes and availability
 
