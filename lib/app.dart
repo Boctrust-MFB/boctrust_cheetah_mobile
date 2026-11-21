@@ -12,6 +12,8 @@ import 'app/preferences.dart';
 import 'app/theme.dart';
 import 'app/theme_controller.dart';
 import 'app/tap_haptics.dart';
+import 'app/update/shorebird_patch_banner.dart';
+import 'app/update/shorebird_patch_scope.dart';
 import 'app/update/update_gate.dart';
 import 'helper/fcm_service.dart';
 import 'helper/local_notification_service.dart';
@@ -115,7 +117,11 @@ class _CheetahMaterialApp extends ConsumerWidget {
           // required update covers every route; the guard keeps running.
           child: TapHaptics(
             child: UpdateGate(
-              child: kDebugMode ? child! : InactivityGuard(child: child!),
+              child: ShorebirdPatchScope(
+                child: ShorebirdPatchBanner(
+                  child: kDebugMode ? child! : InactivityGuard(child: child!),
+                ),
+              ),
             ),
           ),
         );
