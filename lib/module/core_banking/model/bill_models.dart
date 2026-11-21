@@ -155,24 +155,26 @@ enum BillerGroup {
   }
 }
 
-final _naira = RegExp(r'^(\d+)(?:\.(\d{1,2}))?$');
+final _kobo = RegExp(r'^\d+$');
 
-/// A two-decimal Naira string, or null when [value] is not an exact positive
-/// amount with at most two decimals. Floats such as `1.005` are refused
-/// rather than rounded.
-String? _nairaAmount(Object? value) {
+/// A two-decimal Naira string from a whole number of kobo, or null when
+/// [value] is zero or not a whole kobo amount. Payment items publish their
+/// prices in kobo (`DoMore_1.5GB_N1000` has `amount: 100000`), while
+/// `POST /me/bills/payments` takes Naira.
+String? _nairaFromKobo(Object? value) {
   final text = switch (value) {
     final int number => '$number',
-    final double number => number.toString().replaceFirst(RegExp(r'\.0$'), ''),
+    final double number when number == number.truncateToDouble() =>
+      number.toStringAsFixed(0),
     final String text => text.trim(),
     _ => null,
   };
-  final match = _naira.firstMatch(text ?? '');
-  if (match == null) return null;
-  final whole = BigInt.parse(match.group(1)!);
-  final fraction = (match.group(2) ?? '').padRight(2, '0');
-  if (whole == BigInt.zero && fraction == '00') return null;
-  return '$whole.$fraction';
+  if (text == null || !_kobo.hasMatch(text)) return null;
+  final kobo = BigInt.parse(text);
+  if (kobo == BigInt.zero) return null;
+  final hundred = BigInt.from(100);
+  final fraction = (kobo % hundred).toString().padLeft(2, '0');
+  return '${kobo ~/ hundred}.$fraction';
 }
 
 /// A plan or package from `GET /me/bills/payment-items`.
@@ -190,8 +192,8 @@ class PaymentItem extends Equatable {
   final String name;
   final String? code;
 
-  /// The fixed price, or null when the customer enters the amount (or the
-  /// published amount is not an exact Naira value).
+  /// The fixed price in Naira, converted from the published kobo, or null
+  /// when the customer enters the amount.
   final String? amountNaira;
 
   static List<PaymentItem> listFromJson(Object? json) => List.unmodifiable([
@@ -208,7 +210,7 @@ class PaymentItem extends Equatable {
             billerId: billerId,
             name: name,
             code: coreId(row['code']),
-            amountNaira: _nairaAmount(row['amount']),
+            amountNaira: _nairaFromKobo(row['amount']),
           ),
   ]);
 

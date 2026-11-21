@@ -124,8 +124,8 @@ class TransactionTile extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text.rich(
                       TextSpan(
-                        text: subtitle,
                         children: [
+                          moneySpan(subtitle),
                           if (pending)
                             TextSpan(
                               text: '  Pending',
@@ -180,7 +180,7 @@ class ReceiptRow extends StatelessWidget {
           ),
           const SizedBox(width: 12),
           Expanded(
-            child: Text(
+            child: MoneyAwareText(
               value,
               textAlign: TextAlign.left,
               style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
@@ -358,7 +358,7 @@ class SettingsTile extends StatelessWidget {
                   ),
                   if (subtitle.isNotEmpty) ...[
                     const SizedBox(height: 2),
-                    Text(subtitle, style: theme.textTheme.bodySmall),
+                    MoneyAwareText(subtitle, style: theme.textTheme.bodySmall),
                   ],
                   if (trailing != null && stackTrailing) ...[
                     const SizedBox(height: BocSpace.xxs),

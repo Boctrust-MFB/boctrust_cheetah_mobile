@@ -132,7 +132,7 @@ class BocSummaryGrid extends StatelessWidget {
           children: [
             Text(item.label, style: theme.textTheme.bodySmall),
             const SizedBox(height: BocSpace.xxs),
-            Text(item.value, style: theme.textTheme.titleSmall),
+            MoneyAwareText(item.value, style: theme.textTheme.titleSmall),
           ],
         ),
       ),
@@ -218,7 +218,7 @@ class BocStatusScreen extends StatelessWidget {
                           style: theme.textTheme.titleLarge,
                         ),
                         const SizedBox(height: BocSpace.xs),
-                        Text(
+                        MoneyAwareText(
                           message,
                           textAlign: TextAlign.center,
                           style: theme.textTheme.bodyMedium,
@@ -296,6 +296,55 @@ abstract final class BocUnavailableSheet {
       },
     );
   }
+}
+
+/// A naira amount inside text: `₦1,500.00`, `-₦20`, or the masked `₦ ••••••`.
+final kNairaAmountPattern = RegExp(r'[-+]?₦\s?(?:\d[\d,]*(?:\.\d+)?|•+)');
+
+/// [text] as spans, with every naira amount in the figure font and the rest
+/// in [style]'s own font.
+TextSpan moneySpan(String text, {TextStyle? style}) {
+  final children = <InlineSpan>[];
+  var start = 0;
+  for (final match in kNairaAmountPattern.allMatches(text)) {
+    if (match.start > start) {
+      children.add(TextSpan(text: text.substring(start, match.start)));
+    }
+    children.add(
+      TextSpan(text: match.group(0), style: const TextStyle().figures),
+    );
+    start = match.end;
+  }
+  if (start < text.length) children.add(TextSpan(text: text.substring(start)));
+  return TextSpan(children: children, style: style);
+}
+
+/// A [Text] that sets any naira amount in it in the money font, so amounts
+/// read the same in labels, rows and sentences as in balances.
+class MoneyAwareText extends StatelessWidget {
+  const MoneyAwareText(
+    this.data, {
+    this.style,
+    this.textAlign,
+    this.maxLines,
+    this.overflow,
+    super.key,
+  });
+
+  final String data;
+  final TextStyle? style;
+  final TextAlign? textAlign;
+  final int? maxLines;
+  final TextOverflow? overflow;
+
+  @override
+  Widget build(BuildContext context) => Text.rich(
+    moneySpan(data),
+    style: style,
+    textAlign: textAlign,
+    maxLines: maxLines,
+    overflow: overflow,
+  );
 }
 
 /// A preformatted naira amount in FH Oscar, with the kobo after the last

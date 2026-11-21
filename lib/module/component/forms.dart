@@ -18,6 +18,7 @@ class AppTextField extends StatelessWidget {
     this.autofillHints,
     this.inputFormatters,
     this.suffix,
+    this.money = false,
     super.key,
   });
 
@@ -38,8 +39,14 @@ class AppTextField extends StatelessWidget {
   final List<TextInputFormatter>? inputFormatters;
   final Widget? suffix;
 
+  /// A naira amount: a fixed ₦ before the value, both in the money font.
+  final bool money;
+
   @override
   Widget build(BuildContext context) {
+    final valueStyle = Theme.of(
+      context,
+    ).textTheme.bodyLarge?.copyWith(color: context.bocColors.textPrimary);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -61,10 +68,28 @@ class AppTextField extends StatelessWidget {
           onChanged: onChanged,
           validator: validator,
           autovalidateMode: autovalidateMode,
-          style: Theme.of(
-            context,
-          ).textTheme.bodyLarge?.copyWith(color: context.bocColors.textPrimary),
-          decoration: InputDecoration(hintText: hintText, suffixIcon: suffix),
+          style: money ? valueStyle?.figures : valueStyle,
+          decoration: InputDecoration(
+            hintText: hintText,
+            hintStyle: money
+                ? Theme.of(context).inputDecorationTheme.hintStyle?.figures
+                : null,
+            // Always shown, unlike prefixText, so an empty field still
+            // reads as naira.
+            prefixIcon: money
+                ? Padding(
+                    padding: const EdgeInsetsDirectional.only(
+                      start: BocSpace.md,
+                      end: BocSpace.xxs,
+                    ),
+                    child: Text('₦', style: valueStyle?.figures),
+                  )
+                : null,
+            prefixIconConstraints: money
+                ? const BoxConstraints(minWidth: 0, minHeight: 0)
+                : null,
+            suffixIcon: suffix,
+          ),
         ),
       ],
     );

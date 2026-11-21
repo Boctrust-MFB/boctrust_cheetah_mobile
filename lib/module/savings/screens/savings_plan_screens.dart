@@ -335,7 +335,7 @@ extension SavingsPlanScreens on FlowPageState {
               runSpacing: BocSpace.xxs,
               children: [
                 if (plan.target case final target?)
-                  Text(
+                  MoneyAwareText(
                     'Target ${_planMoney(target)}',
                     style: theme.textTheme.bodySmall,
                   ),
@@ -1001,7 +1001,7 @@ class _SavingsPlanWizardState extends ConsumerState<_SavingsPlanWizard> {
                   Text(name, style: Theme.of(dialog).textTheme.titleMedium),
                   const SizedBox(height: BocSpace.sm),
                 ],
-                Text(
+                MoneyAwareText(
                   widget.type == SavingsProductType.smartSave
                       ? 'Creating this goal moves $openingAmount from Boc '
                             'Flex Savings into the new plan. This is its '
@@ -1040,7 +1040,7 @@ class _SavingsPlanWizardState extends ConsumerState<_SavingsPlanWizard> {
               ? 'Not enough in Boc Flex'
               : 'Could not create $_planKind',
         ),
-        content: Text(
+        content: MoneyAwareText(
           insufficient
               ? 'You need $_openingAmount in Boc Flex Savings to open this '
                     '$_planKind. Add money to Boc Flex and try again.'
@@ -1396,7 +1396,8 @@ class _SavingsPlanWizardState extends ConsumerState<_SavingsPlanWizard> {
   Widget _amountField(String label, {bool validateNow = false}) => AppTextField(
     label: label,
     controller: _amount,
-    hintText: '₦0.00',
+    money: true,
+    hintText: '0.00',
     keyboardType: const TextInputType.numberWithOptions(decimal: true),
     inputFormatters: [ThousandsAmountFormatter()],
     autovalidateMode: validateNow
@@ -1470,7 +1471,7 @@ class _SavingsPlanWizardState extends ConsumerState<_SavingsPlanWizard> {
           _amountField('Amount'),
           if (quote != null) ...[
             const SizedBox(height: BocSpace.xs),
-            Text(
+            MoneyAwareText(
               max == null
                   ? 'At least ${_naira(quote.minAmount)} for this term.'
                   : 'Between ${_naira(quote.minAmount)} and ${_naira(max)} '
@@ -1586,7 +1587,8 @@ class _SavingsPlanWizardState extends ConsumerState<_SavingsPlanWizard> {
             AppTextField(
               label: 'Amount each time',
               controller: _recurring,
-              hintText: '₦0.00',
+              money: true,
+              hintText: '0.00',
               keyboardType: const TextInputType.numberWithOptions(
                 decimal: true,
               ),

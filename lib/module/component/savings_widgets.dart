@@ -380,7 +380,7 @@ class BankProductCard extends StatelessWidget {
                         ),
                         if (text != null) ...[
                           const SizedBox(height: BocSpace.xxs),
-                          Text(
+                          MoneyAwareText(
                             text,
                             maxLines: 3,
                             overflow: TextOverflow.ellipsis,
@@ -445,7 +445,7 @@ class _ProductFactChip extends StatelessWidget {
         children: [
           Icon(icon, size: 14, color: colors.textSecondary),
           const SizedBox(width: BocSpace.xxs),
-          Text(
+          MoneyAwareText(
             label,
             style: Theme.of(
               context,
@@ -609,7 +609,7 @@ class SavingsEmptyState extends StatelessWidget {
             style: theme.textTheme.titleSmall,
           ),
           const SizedBox(height: BocSpace.xxs),
-          Text(
+          MoneyAwareText(
             message,
             textAlign: TextAlign.center,
             style: theme.textTheme.bodySmall?.copyWith(height: 1.4),

@@ -35,10 +35,15 @@ class BillPaymentFlow extends ConsumerStatefulWidget {
     required this.onExit,
     required this.onSectionSelected,
     this.searchFirst = false,
+    this.categoryId,
     super.key,
   });
 
   final BillerGroup group;
+
+  /// With [BillerGroup.all], opens this category's billers directly; back
+  /// then leaves the flow instead of showing the category list.
+  final String? categoryId;
 
   /// Focuses the first step's search field on open.
   final bool searchFirst;
@@ -52,7 +57,8 @@ class BillPaymentFlow extends ConsumerStatefulWidget {
 class _BillPaymentFlowState extends ConsumerState<BillPaymentFlow> {
   final _customerId = TextEditingController();
   final _amount = TextEditingController();
-  late _Step _step = widget.group == BillerGroup.all
+  late _Step _step =
+      widget.group == BillerGroup.all && widget.categoryId == null
       ? _Step.category
       : _Step.biller;
   BillerCategory? _category;
@@ -107,7 +113,7 @@ class _BillPaymentFlowState extends ConsumerState<BillPaymentFlow> {
   VoidCallback get _back => switch (_step) {
     _Step.category || _Step.result => widget.onExit,
     _Step.biller =>
-      widget.group == BillerGroup.all
+      widget.group == BillerGroup.all && widget.categoryId == null
           ? () => _go(_Step.category)
           : widget.onExit,
     _Step.item => () => _go(_Step.biller),
@@ -129,7 +135,9 @@ class _BillPaymentFlowState extends ConsumerState<BillPaymentFlow> {
       }
     });
     return AppScaffold(
-      title: widget.group.title,
+      title: widget.categoryId == null
+          ? widget.group.title
+          : (_category ?? _openedCategory())?.name ?? widget.group.title,
       activeSection: AppSection.payments,
       onBack: _back,
       onSectionSelected: widget.onSectionSelected,
@@ -230,16 +238,7 @@ class _BillPaymentFlowState extends ConsumerState<BillPaymentFlow> {
     VoidCallback onTap,
   ) => SettingsTile(icon: icon, title: title, subtitle: subtitle, onTap: onTap);
 
-  static IconData _iconOf(BillerGroup? group) => switch (group) {
-    BillerGroup.airtime => IconsaxPlusLinear.mobile,
-    BillerGroup.data => IconsaxPlusLinear.chart,
-    BillerGroup.electricity => IconsaxPlusLinear.flash,
-    BillerGroup.water => IconsaxPlusLinear.drop,
-    BillerGroup.cableTv => IconsaxPlusLinear.monitor,
-    BillerGroup.internet => IconsaxPlusLinear.wifi,
-    BillerGroup.education => IconsaxPlusLinear.teacher,
-    BillerGroup.all || null => IconsaxPlusLinear.receipt_item,
-  };
+  static IconData _iconOf(BillerGroup? group) => billerGroupIcon(group);
 
   /// The tile this biller belongs to: the one opened, or (from More) the
   /// one its name and category suggest.
@@ -266,9 +265,16 @@ class _BillPaymentFlowState extends ConsumerState<BillPaymentFlow> {
       'No bill categories are available.',
     );
     if (notice != null) return [notice];
+    // Once billers are known, a category with none is left out.
+    final loadedBillers = ref.watch(billersProvider).data;
+    final withBillers = loadedBillers == null
+        ? null
+        : {for (final biller in loadedBillers) biller.categoryId};
     final categories = [
       for (final category in state.data!)
-        if (_matchesQuery(category.name)) category,
+        if ((withBillers == null || withBillers.contains(category.id)) &&
+            _matchesQuery(category.name))
+          category,
     ];
     final categoryById = {for (final c in state.data!) c.id: c};
     final billers = _query.isEmpty
@@ -318,7 +324,37 @@ class _BillPaymentFlowState extends ConsumerState<BillPaymentFlow> {
     ];
   }
 
+  /// The category the flow was opened on, once the categories are loaded.
+  BillerCategory? _openedCategory() {
+    final id = widget.categoryId;
+    if (id == null) return null;
+    return ref
+        .watch(billerCategoriesProvider)
+        .data
+        ?.where((c) => c.id == id)
+        .firstOrNull;
+  }
+
   List<Widget> _billers() {
+    if (_category == null && widget.categoryId != null) {
+      final categories = ref.watch(billerCategoriesProvider);
+      final notice = _catalogueState(
+        categories,
+        ref.read(billerCategoriesProvider.notifier).load,
+        'No bill categories are available.',
+      );
+      if (notice != null) return [notice];
+      _category = _openedCategory();
+      if (_category == null) {
+        return const [
+          ApiStateCard(
+            title: 'Category unavailable',
+            message: 'This bill category is no longer available.',
+            tone: ApiStateTone.info,
+          ),
+        ];
+      }
+    }
     final category = _category;
     final state = ref.watch(billersProvider);
     final notice = _catalogueState(
@@ -648,3 +684,15 @@ class _BillPaymentFlowState extends ConsumerState<BillPaymentFlow> {
     ];
   }
 }
+
+/// The icon for a bill tile or category.
+IconData billerGroupIcon(BillerGroup? group) => switch (group) {
+  BillerGroup.airtime => IconsaxPlusLinear.mobile,
+  BillerGroup.data => IconsaxPlusLinear.chart,
+  BillerGroup.electricity => IconsaxPlusLinear.flash,
+  BillerGroup.water => IconsaxPlusLinear.drop,
+  BillerGroup.cableTv => IconsaxPlusLinear.monitor,
+  BillerGroup.internet => IconsaxPlusLinear.wifi,
+  BillerGroup.education => IconsaxPlusLinear.teacher,
+  BillerGroup.all || null => IconsaxPlusLinear.receipt_item,
+};

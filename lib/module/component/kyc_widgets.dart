@@ -134,7 +134,7 @@ class TierCard extends StatelessWidget {
                               color: Theme.of(context).dividerColor,
                             ),
                           ),
-                          child: Text(
+                          child: MoneyAwareText(
                             value,
                             style: Theme.of(context).textTheme.bodySmall
                                 ?.copyWith(
@@ -264,7 +264,7 @@ class VerificationCard extends StatelessWidget {
                   RoundedIcon(icon: icon, color: statusColor, size: 36),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: Text(
+                    child: MoneyAwareText(
                       displayValue ?? description,
                       style: TextStyle(
                         fontWeight: FontWeight.w700,

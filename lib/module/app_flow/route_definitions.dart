@@ -176,6 +176,7 @@ const appRouteDefinitions = <String, AppRouteDefinition>{
   ),
   AppRoutes.billerListMore: AppRouteDefinition.page(PaymentsScreen.billers),
   AppRoutes.billerSearch: AppRouteDefinition.page(PaymentsScreen.search),
+  AppRoutes.billerCategory: AppRouteDefinition.page(PaymentsScreen.category),
   AppRoutes.billPay: AppRouteDefinition.page(PaymentsScreen.billers),
   AppRoutes.paymentWebView: AppRouteDefinition.unavailable(
     UnavailableDestination(

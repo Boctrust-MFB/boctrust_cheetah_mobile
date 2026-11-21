@@ -165,7 +165,7 @@ class _InterestHistoryScreenState extends FlowPageState<InterestHistoryScreen> {
               children: [
                 if (rate != null) SmallPill(text: '$rate% p.a.'),
                 if (total != null)
-                  Text(
+                  MoneyAwareText(
                     'Earned so far: $total',
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: colors.textSecondary,

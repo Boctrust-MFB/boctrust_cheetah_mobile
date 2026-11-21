@@ -61,6 +61,9 @@ class AppRoutes {
   static const billerListEducation = '/payments/billers/education';
   static const billerListMore = '/payments/billers/more';
   static const billerSearch = '/payments/billers/search';
+
+  /// One bill category's billers; the category id is the route's `entityId`.
+  static const billerCategory = '/payments/billers/category';
   static const billPay = '/payments/bill-pay';
   static const account = '/account';
   static const tierOverview = '/account/tier';

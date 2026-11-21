@@ -130,14 +130,14 @@ class _SavingsPlanTopUpSheetState extends ConsumerState<SavingsPlanTopUpSheet> {
                       if (stacked)
                         Text(
                           hidden ? '₦ ••••••' : balance,
-                          style: theme.textTheme.titleSmall,
+                          style: theme.textTheme.titleSmall?.figures,
                         )
                       else
                         Flexible(
                           child: Text(
                             hidden ? '₦ ••••••' : balance,
                             textAlign: TextAlign.end,
-                            style: theme.textTheme.titleSmall,
+                            style: theme.textTheme.titleSmall?.figures,
                           ),
                         ),
                     ],
@@ -176,8 +176,10 @@ class _SavingsPlanTopUpSheetState extends ConsumerState<SavingsPlanTopUpSheet> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               AppTextField(
-                label: 'Amount (₦)',
+                label: 'Amount',
                 controller: _controller,
+                money: true,
+                hintText: '0.00',
                 enabled: !sending,
                 keyboardType: const TextInputType.numberWithOptions(
                   decimal: true,
@@ -186,7 +188,7 @@ class _SavingsPlanTopUpSheetState extends ConsumerState<SavingsPlanTopUpSheet> {
                 onChanged: (_) => setState(() => _error = null),
               ),
               const SizedBox(height: BocSpace.xs),
-              Text(
+              MoneyAwareText(
                 'Minimum single deposit: ₦$_minTopUpNaira.',
                 style: theme.textTheme.bodySmall,
               ),

@@ -486,8 +486,10 @@ class CoreAmountFields extends ConsumerWidget {
       children: [
         if (amount != null)
           AppTextField(
-            label: 'Amount (₦)',
+            label: 'Amount',
             controller: amount,
+            money: true,
+            hintText: '0.00',
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             inputFormatters: [ThousandsAmountFormatter()],
             onChanged: (_) => onChanged(),
@@ -506,7 +508,7 @@ class CoreAmountFields extends ConsumerWidget {
         Row(
           children: [
             Expanded(
-              child: Text(
+              child: MoneyAwareText(
                 'Available: ${formatApiAmount(available, currency: 'NGN') ?? 'unavailable'}',
                 style: Theme.of(context).textTheme.bodySmall,
               ),

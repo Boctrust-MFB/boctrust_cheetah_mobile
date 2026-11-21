@@ -114,8 +114,8 @@ class TransactionDetailRows extends StatelessWidget {
                   Text(row.label, style: theme.textTheme.bodySmall),
                   const SizedBox(width: BocSpace.md),
                   Expanded(
-                    child: SelectableText(
-                      row.value,
+                    child: SelectableText.rich(
+                      moneySpan(row.value),
                       textAlign: TextAlign.right,
                       style: theme.textTheme.titleSmall,
                     ),
@@ -224,7 +224,7 @@ class TransactionResultView extends StatelessWidget {
           ),
         ],
         const SizedBox(height: BocSpace.xs),
-        Text(
+        MoneyAwareText(
           message,
           textAlign: TextAlign.center,
           style: theme.textTheme.bodyMedium,

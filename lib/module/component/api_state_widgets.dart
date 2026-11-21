@@ -57,7 +57,7 @@ class ApiStateCard extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 4),
-                    Text(
+                    MoneyAwareText(
                       message,
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: context.bocColors.textMain,

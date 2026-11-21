@@ -368,8 +368,10 @@ class _TransactionLimitsScreenState
       children: [
         for (final field in _LimitField.values) ...[
           AppTextField(
-            label: '${field.label} (₦)',
+            label: field.label,
             controller: _fields[field]!,
+            money: true,
+            hintText: '0.00',
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             inputFormatters: [ThousandsAmountFormatter()],
             onChanged: (_) => setState(() {}),
@@ -377,7 +379,7 @@ class _TransactionLimitsScreenState
           if (entries[field]!.error case final error?)
             FieldError(error)
           else if (balanceToKobo(field.of(limits).business) case final ceiling?)
-            Text(
+            MoneyAwareText(
               'Tier maximum ${nairaFromKobo(ceiling)}',
               style: Theme.of(context).textTheme.bodySmall,
             ),
