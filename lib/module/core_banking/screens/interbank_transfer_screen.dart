@@ -31,7 +31,8 @@ final _tenDigits = RegExp(r'^\d{10}$');
 /// The receiving account must be confirmed by name enquiry first; changing
 /// the bank or any digit discards that confirmation. BOCTRUST uses the same
 /// screen and name enquiry with Boctrust MFB preselected, but the money moves
-/// through the intrabank routes.
+/// through the intrabank routes. Boctrust MFB picked from the other-bank list
+/// (when BOCTRUST transfers are available) is routed intrabank the same way.
 class InterbankTransferFlow extends ConsumerStatefulWidget {
   const InterbankTransferFlow({
     required this.onExit,
@@ -89,6 +90,14 @@ class _InterbankTransferFlowState extends ConsumerState<InterbankTransferFlow> {
       .watch(featureAvailabilityProvider(FeatureCapability.beneficiaries))
       .isAvailable;
 
+  /// Whether Boctrust MFB may be offered in the other-bank list.
+  bool get _canBoctrust => ref
+      .read(featureAvailabilityProvider(FeatureCapability.boctrustTransfers))
+      .isAvailable;
+
+  /// Whether the chosen recipient is paid through the intrabank routes.
+  bool get _toBoctrust => widget.boctrust || (_bank?.isBoctrust ?? false);
+
   @override
   void initState() {
     super.initState();
@@ -117,7 +126,11 @@ class _InterbankTransferFlowState extends ConsumerState<InterbankTransferFlow> {
         final initialBank = ref
             .read(interbankBanksProvider)
             .data
-            ?.where((bank) => bank.code == initialBankCode && !bank.isBoctrust)
+            ?.where(
+              (bank) =>
+                  bank.code == initialBankCode &&
+                  (_canBoctrust || !bank.isBoctrust),
+            )
             .firstOrNull;
         if (initialBank != null) _changeRecipient(() => _bank = initialBank);
       }
@@ -154,7 +167,7 @@ class _InterbankTransferFlowState extends ConsumerState<InterbankTransferFlow> {
     final bank = _bank;
     final number = _account.text.trim();
     if (bank == null || !_tenDigits.hasMatch(number) || _resolving) return;
-    if (widget.boctrust && _ownNumbers.contains(number)) return;
+    if (_toBoctrust && _ownNumbers.contains(number)) return;
     final lookup = ++_lookup;
     final token = _lookupToken = CancelToken();
     setState(() {
@@ -254,31 +267,37 @@ class _InterbankTransferFlowState extends ConsumerState<InterbankTransferFlow> {
   List<Widget> _recipientStep() {
     final banksState = ref.watch(interbankBanksProvider);
     final allBanks = banksState.data ?? const <CommercialBank>[];
-    // BOCTRUST recipients are paid through the intrabank flow, never here:
-    // neither its bank nor a beneficiary saved at it is offered.
+    // Boctrust MFB is offered first, and only when BOCTRUST transfers are
+    // available: choosing it (or a beneficiary saved at it) routes the
+    // transfer intrabank, never over NIP.
+    final canBoctrust = ref
+        .watch(featureAvailabilityProvider(FeatureCapability.boctrustTransfers))
+        .isAvailable;
+    final boctrust = CommercialBank.boctrustIn(allBanks);
     final banks = [
+      if (canBoctrust) ?boctrust,
       for (final bank in allBanks)
         if (!bank.isBoctrust) bank,
     ];
-    final boctrustCode = CommercialBank.boctrustIn(allBanks)?.code;
     final saved = _beneficiaries && !widget.boctrust
         ? [
             for (final b
                 in ref.watch(beneficiariesProvider).data ??
                     const <Beneficiary>[])
               if (b.type == BeneficiaryType.bankAccount &&
-                  b.bankCode != boctrustCode &&
-                  !CommercialBank(
-                    code: b.bankCode ?? '',
-                    name: b.bankName ?? '',
-                  ).isBoctrust)
+                  (canBoctrust && boctrust != null ||
+                      (b.bankCode != boctrust?.code &&
+                          !CommercialBank(
+                            code: b.bankCode ?? '',
+                            name: b.bankName ?? '',
+                          ).isBoctrust)))
                 b,
           ]
         : const <Beneficiary>[];
     final number = _account.text.trim();
     final recipient = _recipient;
     final ownNumber =
-        widget.boctrust &&
+        _toBoctrust &&
         (ref.watch(customerBankAccountsProvider).data?.accounts ?? const [])
             .any((account) => account.accountNumber == number);
     return [
@@ -392,7 +411,7 @@ class _InterbankTransferFlowState extends ConsumerState<InterbankTransferFlow> {
         label: 'Review',
         onPressed: amount is ValidMoney && narrationFits(_narration.text)
             ? () => setState(() {
-                _draft = widget.boctrust
+                _draft = _toBoctrust
                     ? BoctrustTransferDraft(
                         toAccountNumber: recipient.accountNumber,
                         amountKobo: amount.minorUnits,
@@ -441,7 +460,7 @@ class _InterbankTransferFlowState extends ConsumerState<InterbankTransferFlow> {
           if (note.isNotEmpty) (label: 'Narration', value: note),
         ],
       ),
-      if (!widget.boctrust) ...[
+      if (draft is! BoctrustTransferDraft) ...[
         const SizedBox(height: BocSpace.sm),
         Text(
           'Any fee is applied by the bank when the transfer is processed.',
