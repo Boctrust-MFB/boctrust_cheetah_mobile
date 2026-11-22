@@ -80,15 +80,18 @@ Future<({String? name, String? error})> lookUpAccountName(
       ),
 );
 
+const _overBalance = 'This amount is more than your available balance.';
+
 /// [text] checked against an available [balance] (a decimal Naira string).
 /// Kobo for transfers, or two-decimal Naira when [naira] (bills). A missing
-/// balance is explained, never reported as "exceeds your limit".
+/// balance is explained, and an amount above it is called out against the
+/// balance, not a "limit" that could be read as a transaction limit.
 MoneyInput amountWithin(String text, String? balance, {bool naira = false}) {
   final max = balanceToKobo(balance);
   if (max == null) return _noBalance;
   return naira
-      ? parseNairaAmount(text, maxKobo: max)
-      : parseNairaToKobo(text, maxKobo: max);
+      ? parseNairaAmount(text, maxKobo: max, tooHigh: _overBalance)
+      : parseNairaToKobo(text, maxKobo: max, tooHigh: _overBalance);
 }
 
 /// Whether an optional narration fits Core's limit.

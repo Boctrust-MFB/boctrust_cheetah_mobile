@@ -42,18 +42,29 @@ const _invalidAmount = InvalidMoney('Enter a valid amount.');
 const _overLimit = InvalidMoney('This amount exceeds your limit.');
 
 /// Naira text → integer Kobo string, for transfers and withdrawals.
-/// [maxKobo] is the inclusive upper bound, also in Kobo.
-MoneyInput parseNairaToKobo(String text, {required String maxKobo}) {
+/// [maxKobo] is the inclusive upper bound, also in Kobo; [tooHigh] replaces
+/// the message shown above it, e.g. when the bound is a balance.
+MoneyInput parseNairaToKobo(
+  String text, {
+  required String maxKobo,
+  String? tooHigh,
+}) {
   final kobo = _kobo(text);
   if (kobo == null) return _invalidAmount;
-  if (kobo > BigInt.parse(maxKobo)) return _overLimit;
+  if (kobo > BigInt.parse(maxKobo)) {
+    return tooHigh == null ? _overLimit : InvalidMoney(tooHigh);
+  }
   return ValidMoney(kobo.toString());
 }
 
 /// Naira text → two-decimal Naira string, for bill payments. [maxKobo] is
-/// the inclusive upper bound in Kobo.
-MoneyInput parseNairaAmount(String text, {required String maxKobo}) {
-  final kobo = parseNairaToKobo(text, maxKobo: maxKobo);
+/// the inclusive upper bound in Kobo; [tooHigh] as in [parseNairaToKobo].
+MoneyInput parseNairaAmount(
+  String text, {
+  required String maxKobo,
+  String? tooHigh,
+}) {
+  final kobo = parseNairaToKobo(text, maxKobo: maxKobo, tooHigh: tooHigh);
   return switch (kobo) {
     ValidMoney(:final minorUnits) => ValidMoney(koboToNaira(minorUnits)),
     InvalidMoney() => kobo,
