@@ -238,7 +238,7 @@ class _CreatePasswordScreenState extends ConsumerState<CreatePasswordScreen> {
     return AuthBackScope(
       fallback: AuthDestination.verificationMethod,
       builder: (context, onBack) => AuthPage(
-        title: 'Create a password',
+        title: 'Create your password',
         subtitle:
             "This is the last signup step. You'll sign in after creating it.",
         onBack: onBack,
