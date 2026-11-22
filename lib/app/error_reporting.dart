@@ -60,12 +60,16 @@ class ApiErrorSummary {
     required this.message,
     this.fields = const [],
     this.requestId,
+    this.body,
   });
 
   final String? code;
   final String message;
   final List<String> fields;
   final String? requestId;
+
+  /// The reply body after scrubbing, at most 1 KB; null when there was none.
+  final String? body;
 }
 
 class ErrorEvent {
@@ -174,6 +178,7 @@ class ErrorEvent {
     add('message', summary?.message);
     add('fields', summary?.fields.join(','));
     add('request_id', summary?.requestId);
+    add('body', summary?.body);
     add('route', route);
     add('requested_route', requestedRoute);
     return lines;

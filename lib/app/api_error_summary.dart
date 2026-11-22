@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'error_reporting.dart';
 import 'services.dart';
 
@@ -29,10 +31,13 @@ const _fieldKeys = ['field', 'path', 'param'];
 /// truncated to 120 characters. Anything else becomes `[redacted]`. Request
 /// ID precedence: `meta.requestId`, `meta.correlationId`, [headerRequestId];
 /// an invalid candidate falls through to the next.
+///
+/// [body] is the raw reply body; it is attached only after [scrubResponseBody].
 ApiErrorSummary summarizeApiError(
   ServiceResponse<Object?> response, {
   String? headerRequestId,
   Map<String, String> safeMessages = kSafeServerMessages,
+  Object? body,
 }) {
   final rawCode = response.errorCode;
   final code = rawCode != null && _codePattern.hasMatch(rawCode)
@@ -64,8 +69,84 @@ ApiErrorSummary summarizeApiError(
     message: safe,
     fields: _fieldNames(response.errors),
     requestId: requestId,
+    body: scrubResponseBody(body),
   );
 }
+
+const _maxBodyLength = 1024;
+const _maxBodyDepth = 8;
+
+/// Words that mark a JSON key whose value is customer data. A key is split
+/// into words (`accountNumber`, `account_number` -> account, number) and its
+/// value is replaced when any word is listed here.
+const _sensitiveKeyWords = {
+  'name', 'first', 'last', 'surname', 'middle', 'username', //
+  'phone', 'mobile', 'msisdn', 'email', 'address', 'dob', 'birth',
+  'account', 'acct', 'iban', 'card', 'pan', 'cvv', 'balance',
+  'bvn', 'nin', 'pin', 'otp', 'password', 'passcode', 'secret',
+  'token', 'authorization', 'cookie', 'session', 'signature',
+  'selfie', 'photo', 'image',
+};
+
+final _keyWordSplit = RegExp(r'[_\-\s.]+|(?<=[a-z0-9])(?=[A-Z])');
+final _emailPattern = RegExp(r'[\w.+-]+@[\w-]+\.[\w.-]+');
+final _bearerPattern = RegExp(r'bearer\s+[\w.~+/=-]+', caseSensitive: false);
+final _jwtPattern = RegExp(r'eyJ[\w-]+\.[\w-]+\.[\w-]+');
+// Six or more digits, optionally space separated: phone, account, BVN, NIN.
+final _digitRunPattern = RegExp(r'\+?\d(?: ?\d){5,}');
+final _htmlTagPattern = RegExp(r'<[^>]*>');
+final _whitespacePattern = RegExp(r'\s+');
+
+/// The reply body with customer data masked, as one line of at most 1 KB.
+///
+/// JSON values under keys naming customer data (see [_sensitiveKeyWords])
+/// become `[redacted]`; in every remaining string, emails, bearer tokens,
+/// JWTs and runs of six or more digits are masked, and integers of six or
+/// more digits become `[digits]`. HTML tags are dropped. Free text such as a
+/// name inside a message cannot be detected and passes through.
+String? scrubResponseBody(Object? body) {
+  if (body == null) return null;
+  final String text;
+  if (body is Map || body is List) {
+    text = jsonEncode(_scrubJson(body, 0));
+  } else {
+    text = _scrubText(
+      body.toString().replaceAll(_htmlTagPattern, ' '),
+    ).replaceAll(_whitespacePattern, ' ').trim();
+  }
+  if (text.isEmpty) return null;
+  return text.length <= _maxBodyLength
+      ? text
+      : '${text.substring(0, _maxBodyLength)}…';
+}
+
+Object? _scrubJson(Object? value, int depth) {
+  if (depth > _maxBodyDepth) return '[truncated]';
+  if (value is Map) {
+    return {
+      for (final MapEntry(:key, :value) in value.entries)
+        '$key': _isSensitiveKey('$key')
+            ? _redacted
+            : _scrubJson(value, depth + 1),
+    };
+  }
+  if (value is List) {
+    return [for (final item in value) _scrubJson(item, depth + 1)];
+  }
+  if (value is String) return _scrubText(value);
+  if (value is int && value.abs() >= 100000) return '[digits]';
+  return value;
+}
+
+bool _isSensitiveKey(String key) => key
+    .split(_keyWordSplit)
+    .any((word) => _sensitiveKeyWords.contains(word.toLowerCase()));
+
+String _scrubText(String text) => text
+    .replaceAll(_jwtPattern, '[token]')
+    .replaceAll(_bearerPattern, 'Bearer [redacted]')
+    .replaceAll(_emailPattern, '[email]')
+    .replaceAll(_digitRunPattern, '[digits]');
 
 /// Field names come from `field`/`path`/`param` values; an entry without any
 /// of those contributes its map keys. Values are never read otherwise.

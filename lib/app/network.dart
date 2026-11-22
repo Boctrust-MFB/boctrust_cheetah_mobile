@@ -19,6 +19,8 @@ typedef _Mapped<T> = ({
   ServiceResponse<T> response,
   ApiOutcome outcome,
   StackTrace? parserStack,
+  // The raw reply body, scrubbed before it is reported.
+  Object? body,
 });
 
 /// The Dio shared by the User and Core transports: JSON headers, 30 second
@@ -177,6 +179,7 @@ class ApiService {
         ),
         outcome: ApiOutcome(backend: _backend, parserFailed: true),
         parserStack: null,
+        body: null,
       );
     }
     _report(mapped, method, requestExtra, callStack);
@@ -205,7 +208,11 @@ class ApiService {
           method: method,
           category: category,
           statusCode: mapped.outcome.statusCode,
-          summary: summarizeApiError(mapped.response, headerRequestId: null),
+          summary: summarizeApiError(
+            mapped.response,
+            headerRequestId: null,
+            body: mapped.body,
+          ),
           // The endpoint comes from the label only, never the request path.
           error: ApiFailure(
             '${_backend.name} $method ${label.endpoint} $category',
@@ -230,6 +237,7 @@ class ApiService {
         ),
         outcome: ApiOutcome(backend: _backend, statusCode: statusCode),
         parserStack: null,
+        body: body,
       );
     }
     final json = Map<String, Object?>.from(body);
@@ -248,6 +256,7 @@ class ApiService {
         ),
         outcome: _envelopeOutcome(statusCode, json),
         parserStack: null,
+        body: body,
       );
     }
 
@@ -261,6 +270,7 @@ class ApiService {
         ),
         outcome: _envelopeOutcome(statusCode, json),
         parserStack: null,
+        body: body,
       );
     } catch (error, stack) {
       // Staging reads this beside the logged RESPONSE body to fit a model to
@@ -289,6 +299,7 @@ class ApiService {
           parserFailed: true,
         ),
         parserStack: stack,
+        body: body,
       );
     }
   }
@@ -312,6 +323,7 @@ class ApiService {
           sessionExpiryHandled: noAuth,
         ),
         parserStack: null,
+        body: null,
       );
     }
 
@@ -336,6 +348,7 @@ class ApiService {
           sessionExpiryHandled: noAuth,
         ),
         parserStack: null,
+        body: body,
       );
     }
 
@@ -352,6 +365,7 @@ class ApiService {
         sessionExpiryHandled: noAuth,
       ),
       parserStack: null,
+      body: body,
     );
   }
 
