@@ -13,6 +13,7 @@ import '../module/core_banking/provider/biometric_transfer_provider.dart';
 import '../module/onboarding/provider/auth_session_provider.dart';
 import '../module/onboarding/provider/biometric_login_provider.dart';
 import '../module/onboarding/provider/fcm_token_provider.dart';
+import '../module/onboarding/service/biometric_login_nudge.dart';
 import '../module/savings/service/savings_reminder_service.dart';
 import 'api_logger.dart';
 import 'app_router.dart';
@@ -70,6 +71,9 @@ class _AuthFlowListenerState extends ConsumerState<AuthFlowListener>
         ref.read(authSessionProvider) != null) {
       ref.read(fcmTokenProvider.notifier).registerAfterBootstrap();
       unawaited(ref.read(savingsReminderServiceProvider).sync());
+      if (_authenticatedDestinationReady) {
+        unawaited(ref.read(biometricLoginNudgeProvider).sync());
+      }
     }
   }
 
@@ -176,6 +180,7 @@ class _AuthFlowListenerState extends ConsumerState<AuthFlowListener>
     if (ref.read(authSessionProvider) == null) return;
     _authenticatedDestinationReady = true;
     unawaited(ref.read(savingsReminderServiceProvider).sync());
+    unawaited(ref.read(biometricLoginNudgeProvider).sync());
     final payload = _pendingNotification;
     if (payload == null) return;
     _pendingNotification = null;

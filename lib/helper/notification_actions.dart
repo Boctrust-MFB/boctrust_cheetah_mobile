@@ -1,6 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../app/app_router.dart';
+import '../app/navigators.dart';
 import '../app/update/app_update_controller.dart';
+import '../module/onboarding/service/biometric_login_nudge.dart';
 import '../module/savings/model/savings_reminder.dart';
 import '../module/savings/service/savings_reminder_service.dart';
 
@@ -28,6 +31,9 @@ final notificationActionHandlersProvider =
           requiresSession: false,
           run: (_) =>
               ref.read(appUpdateControllerProvider.notifier).openStore(),
+        ),
+        biometricLoginNudgeAction: NotificationActionHandler(
+          run: (_) => pushTo<void>(AppRoutes.securitySettings),
         ),
         savingsReminderAction: NotificationActionHandler(
           run: (argument) =>
