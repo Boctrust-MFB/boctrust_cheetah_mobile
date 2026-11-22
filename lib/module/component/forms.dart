@@ -47,6 +47,18 @@ class AppTextField extends StatelessWidget {
     final valueStyle = Theme.of(
       context,
     ).textTheme.bodyLarge?.copyWith(color: context.bocColors.textPrimary);
+    // The ₦ falls back to the text font, whose line metrics differ from FH
+    // Oscar's, so the prefix and the digits would centre on different
+    // baselines. One forced strut gives both the same line box.
+    final moneyStrut = money
+        ? StrutStyle(
+            fontFamily: kFontFamily,
+            fontSize: valueStyle?.fontSize,
+            height: valueStyle?.height,
+            leadingDistribution: TextLeadingDistribution.even,
+            forceStrutHeight: true,
+          )
+        : null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -69,6 +81,7 @@ class AppTextField extends StatelessWidget {
           validator: validator,
           autovalidateMode: autovalidateMode,
           style: money ? valueStyle?.figures : valueStyle,
+          strutStyle: moneyStrut,
           decoration: InputDecoration(
             hintText: hintText,
             hintStyle: money
@@ -82,7 +95,11 @@ class AppTextField extends StatelessWidget {
                       start: BocSpace.md,
                       end: BocSpace.xxs,
                     ),
-                    child: Text('₦', style: valueStyle?.figures),
+                    child: Text(
+                      '₦',
+                      style: valueStyle?.figures,
+                      strutStyle: moneyStrut,
+                    ),
                   )
                 : null,
             prefixIconConstraints: money
