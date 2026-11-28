@@ -360,6 +360,7 @@ class _BillPaymentFlowState extends ConsumerState<BillPaymentFlow> {
       FlowHeading(
         widget.category == null ? _categoryName(category) : 'Choose a provider',
       ),
+      ..._savedCustomers(category, all),
       if (all.length > 6) _search('Search providers'),
       if (providers.isEmpty)
         const ApiStateCard(
@@ -376,6 +377,49 @@ class _BillPaymentFlowState extends ConsumerState<BillPaymentFlow> {
               () => _go(_Step.product, () => _provider = provider),
             ),
         ]),
+    ];
+  }
+
+  /// The category's saved customers. One whose biller is a current provider
+  /// prefills the payment; any other, e.g. saved before Core's providers,
+  /// is listed read-only.
+  List<Widget> _savedCustomers(
+    BillCategoryCode category,
+    List<BillProvider> providers,
+  ) {
+    final type = category.beneficiaryType;
+    if (!_beneficiaries || type == null) return const [];
+    final saved = [
+      for (final b
+          in ref.watch(beneficiariesProvider).data ?? const <Beneficiary>[])
+        if (b.type == type) b,
+    ];
+    if (saved.isEmpty) return const [];
+    final byId = {for (final p in providers) p.providerId: p};
+    return [
+      SettingsGroup(
+        caption: 'Saved',
+        padding: const EdgeInsets.only(bottom: BocSpace.md),
+        children: [
+          for (final b in saved)
+            if (byId[b.billerId] case final provider?)
+              _tile(
+                IconsaxPlusLinear.profile,
+                b.nickname ?? b.maskedNumber,
+                provider.name,
+                () {
+                  _customerId.text = b.number;
+                  _go(_Step.product, () => _provider = provider);
+                },
+              )
+            else
+              SettingsTile(
+                icon: IconsaxPlusLinear.profile,
+                title: b.nickname ?? b.maskedNumber,
+                subtitle: '${b.name} · Pick the provider again',
+              ),
+        ],
+      ),
     ];
   }
 
