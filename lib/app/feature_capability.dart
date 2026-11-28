@@ -109,13 +109,17 @@ const _billPayment = CapabilityRequirement(
     (
       backend: ApiBackend.core,
       method: 'GET',
-      path: CoreApiEndpoints.billerCategories,
+      path: CoreApiEndpoints.billCategories,
     ),
-    (backend: ApiBackend.core, method: 'GET', path: CoreApiEndpoints.billers),
     (
       backend: ApiBackend.core,
       method: 'GET',
-      path: CoreApiEndpoints.paymentItems,
+      path: CoreApiEndpoints.billProvidersTemplate,
+    ),
+    (
+      backend: ApiBackend.core,
+      method: 'GET',
+      path: CoreApiEndpoints.billProductsTemplate,
     ),
     (
       backend: ApiBackend.core,

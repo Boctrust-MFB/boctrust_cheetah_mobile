@@ -345,7 +345,7 @@ class BiometricApprovalNotifier extends Notifier<BiometricApprovalState> {
   }
 
   /// Pays [draft] with the saved PIN in Core's single bill payment request.
-  Future<ApprovalResult> approveBill(BillPaymentDraft draft) async {
+  Future<ApprovalResult> approveBill(BillProductDraft draft) async {
     final gate = await _authorize(
       canSend: () => _canSubmitBill(draft),
       reason: 'Confirm this payment',
@@ -353,9 +353,9 @@ class BiometricApprovalNotifier extends Notifier<BiometricApprovalState> {
     if (gate.result != null) return gate.result!;
     final (token, pin) = (gate.token, gate.pin!);
     if (!_canSubmitBill(draft)) return _finish(token, ApprovalResult.stopped);
-    final payments = ref.read(billPaymentProvider.notifier);
+    final payments = ref.read(billProductPaymentProvider.notifier);
     await payments.submit(draft, transactionPin: pin);
-    final settled = ref.read(billPaymentProvider);
+    final settled = ref.read(billProductPaymentProvider);
     if (payments.lastSendBlocked || settled.draft != draft) {
       // Blocked, or dropped when the session ended: nothing was judged.
       return _finish(token, ApprovalResult.stopped);
@@ -471,8 +471,8 @@ class BiometricApprovalNotifier extends Notifier<BiometricApprovalState> {
 
   /// Mirrors [CoreSubmissionNotifier.submit]'s guards, so a call that would
   /// send nothing is never mistaken for a judged request.
-  bool _canSubmitBill(BillPaymentDraft draft) {
-    final current = ref.read(billPaymentProvider);
+  bool _canSubmitBill(BillProductDraft draft) {
+    final current = ref.read(billProductPaymentProvider);
     if (current.inFlight) return false;
     final settled = current.outcome;
     return current.draft != draft ||

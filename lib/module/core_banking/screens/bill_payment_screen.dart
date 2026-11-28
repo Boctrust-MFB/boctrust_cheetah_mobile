@@ -23,27 +23,24 @@ import 'biometric_approval_sheet.dart';
 import 'core_flow_widgets.dart';
 import 'transaction_pin_sheet.dart';
 
-enum _Step { category, biller, item, details, review, result }
+enum _Step { category, provider, product, details, review, result }
 
-/// Pays airtime, data or a bill from BocFlex: biller, plan, the customer's
-/// identifier with the biller, then the amount. A tile's [group] opens its
-/// billers directly; [BillerGroup.all] starts from the full category list,
-/// whose search also finds billers in every category.
+/// Pays airtime, data or a bill from BocFlex: provider, product, the
+/// customer's identifier with the provider, then the amount for a product
+/// priced from a minimum. A tile's [category] opens its providers directly;
+/// null starts from Core's category list, whose search also finds providers
+/// in every category.
 class BillPaymentFlow extends ConsumerStatefulWidget {
   const BillPaymentFlow({
-    required this.group,
+    required this.category,
     required this.onExit,
     required this.onSectionSelected,
     this.searchFirst = false,
-    this.categoryId,
     super.key,
   });
 
-  final BillerGroup group;
-
-  /// With [BillerGroup.all], opens this category's billers directly; back
-  /// then leaves the flow instead of showing the category list.
-  final String? categoryId;
+  /// The category opened; back from its providers leaves the flow.
+  final BillCategoryCode? category;
 
   /// Focuses the first step's search field on open.
   final bool searchFirst;
@@ -57,14 +54,11 @@ class BillPaymentFlow extends ConsumerStatefulWidget {
 class _BillPaymentFlowState extends ConsumerState<BillPaymentFlow> {
   final _customerId = TextEditingController();
   final _amount = TextEditingController();
-  late _Step _step =
-      widget.group == BillerGroup.all && widget.categoryId == null
-      ? _Step.category
-      : _Step.biller;
-  BillerCategory? _category;
-  Biller? _biller;
-  PaymentItem? _item;
-  BillPaymentDraft? _draft;
+  late _Step _step = widget.category == null ? _Step.category : _Step.provider;
+  late BillCategoryCode? _category = widget.category;
+  BillProvider? _provider;
+  BillProduct? _product;
+  BillProductDraft? _draft;
 
   /// A payment confirmation is running; a second "Pay" tap is ignored.
   bool _confirming = false;
@@ -78,11 +72,11 @@ class _BillPaymentFlowState extends ConsumerState<BillPaymentFlow> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      ref.read(billPaymentProvider.notifier).clear();
+      ref.read(billProductPaymentProvider.notifier).clear();
+      final category = widget.category;
       for (final notifier in <SessionScopedNotifier<Object?>>[
-        ref.read(billerCategoriesProvider.notifier),
-        ref.read(billersProvider.notifier),
-        ref.read(paymentItemsProvider.notifier),
+        ref.read(billCategoriesProvider.notifier),
+        if (category != null) ref.read(billProvidersProvider(category).notifier),
         ref.read(customerBankAccountsProvider.notifier),
         if (ref
             .read(featureAvailabilityProvider(FeatureCapability.beneficiaries))
@@ -102,31 +96,56 @@ class _BillPaymentFlowState extends ConsumerState<BillPaymentFlow> {
   }
 
   /// Moves to [step]. The reviewed draft is dropped first, so a [change]
-  /// that builds a new draft keeps it.
-  void _go(_Step step, [VoidCallback? change]) => setState(() {
-    if (step != _step) _query = '';
-    _draft = null;
-    change?.call();
-    _step = step;
-  });
+  /// that builds a new draft keeps it. Products are live-priced, so they
+  /// load again each time their step opens.
+  void _go(_Step step, [VoidCallback? change]) {
+    setState(() {
+      if (step != _step) _query = '';
+      _draft = null;
+      change?.call();
+      _step = step;
+    });
+    final (category, provider) = (_category, _provider);
+    if (step == _Step.provider && category != null) {
+      unawaited(
+        ref.read(billProvidersProvider(category).notifier).ensureLoaded(),
+      );
+    } else if (step == _Step.product && provider != null) {
+      unawaited(
+        ref.read(billProductsProvider(provider.providerId).notifier).load(),
+      );
+    }
+  }
 
   VoidCallback get _back => switch (_step) {
     _Step.category || _Step.result => widget.onExit,
-    _Step.biller =>
-      widget.group == BillerGroup.all && widget.categoryId == null
-          ? () => _go(_Step.category)
-          : widget.onExit,
-    _Step.item => () => _go(_Step.biller),
-    _Step.details => () => _go(_Step.item),
+    _Step.provider =>
+      widget.category == null ? () => _go(_Step.category) : widget.onExit,
+    _Step.product => () => _go(_Step.provider),
+    _Step.details => () => _go(_Step.product),
     _Step.review => () => _go(_Step.details),
   };
 
+  /// Core's name for [code], or ours until the categories load.
+  String _categoryName(BillCategoryCode code) =>
+      ref
+          .watch(billCategoriesProvider)
+          .data
+          ?.where((c) => c.code == code)
+          .firstOrNull
+          ?.name ??
+      code.title;
+
+  /// The amount a draft sends; [BillProductDraft.forProduct] always sets it.
+  String _nairaOf(BillProductDraft draft) =>
+      draft.amountNaira ?? _product?.amountNaira ?? '';
+
   @override
   Widget build(BuildContext context) {
-    final submission = ref.watch(billPaymentProvider);
+    final submission = ref.watch(billProductPaymentProvider);
     // The review stays up under the biometric prompt; the result step opens
     // once the payment is actually sent.
-    ref.listen(billPaymentProvider.select((state) => state.inFlight), (
+    ref.listen(billProductPaymentProvider.select((state) => state.inFlight), (
       _,
       inFlight,
     ) {
@@ -134,10 +153,9 @@ class _BillPaymentFlowState extends ConsumerState<BillPaymentFlow> {
         setState(() => _step = _Step.result);
       }
     });
+    final opened = widget.category;
     return AppScaffold(
-      title: widget.categoryId == null
-          ? widget.group.title
-          : (_category ?? _openedCategory())?.name ?? widget.group.title,
+      title: opened == null ? 'Pay bills' : _categoryName(opened),
       activeSection: AppSection.payments,
       onBack: _back,
       onSectionSelected: widget.onSectionSelected,
@@ -150,8 +168,8 @@ class _BillPaymentFlowState extends ConsumerState<BillPaymentFlow> {
         ).clearOfNav(context),
         children: switch (_step) {
           _Step.category => _categories(),
-          _Step.biller => _billers(),
-          _Step.item => _items(),
+          _Step.provider => _providers(),
+          _Step.product => _products(),
           _Step.details => _details(),
           _Step.review => _review(),
           _Step.result => [
@@ -162,21 +180,21 @@ class _BillPaymentFlowState extends ConsumerState<BillPaymentFlow> {
               codeConfirmsCompletion: true,
               amount: _draft == null
                   ? null
-                  : formatApiAmount(_draft!.amountNaira, currency: 'NGN'),
+                  : formatApiAmount(_nairaOf(_draft!), currency: 'NGN'),
               details: [
-                if ((_biller, _item, _draft) case (
-                  final biller?,
-                  final item?,
+                if ((_provider, _product, _draft) case (
+                  final provider?,
+                  final product?,
                   final draft?,
                 )) ...[
-                  (label: 'Biller', value: biller.name),
-                  (label: 'Plan', value: item.name),
-                  (label: biller.customerFieldLabel, value: draft.customerId),
+                  (label: 'Provider', value: provider.name),
+                  (label: 'Plan', value: product.name),
+                  (label: provider.customerIdLabel, value: draft.customerId),
                 ],
               ],
               onDone: widget.onExit,
               onChangeDetails: () {
-                ref.read(billPaymentProvider.notifier).reset();
+                ref.read(billProductPaymentProvider.notifier).reset();
                 _go(_Step.details);
               },
               acceptedExtra: _saveBeneficiary(),
@@ -196,17 +214,20 @@ class _BillPaymentFlowState extends ConsumerState<BillPaymentFlow> {
   ) {
     final rows = state.data;
     if (rows == null) {
-      return state.isError
-          ? ApiStateCard(
-              title: 'Unavailable',
-              message: state.message ?? 'We could not load this list.',
-              tone: ApiStateTone.error,
-              actionLabel: 'Retry',
-              onAction: retry,
-            )
-          : const ApiLoadingSection(label: 'Loading');
+      if (state.isLoading || state.status == ServiceStatus.idle) {
+        return const ApiLoadingSection(label: 'Loading');
+      }
+      if (state.status != ServiceStatus.empty) {
+        return ApiStateCard(
+          title: 'Unavailable',
+          message: state.message ?? 'We could not load this list.',
+          tone: ApiStateTone.error,
+          actionLabel: 'Retry',
+          onAction: retry,
+        );
+      }
     }
-    return rows.isEmpty
+    return rows == null || rows.isEmpty
         ? ApiStateCard(
             title: 'Nothing here',
             message: empty,
@@ -224,7 +245,19 @@ class _BillPaymentFlowState extends ConsumerState<BillPaymentFlow> {
     key: ValueKey(_step),
     hintText: hint,
     autofocus: autofocus,
-    onChanged: (value) => setState(() => _query = value.trim().toLowerCase()),
+    onChanged: (value) {
+      setState(() => _query = value.trim().toLowerCase());
+      // The category list's search also finds providers in every category.
+      if (_step == _Step.category && _query.isNotEmpty) {
+        for (final category in ref.read(billCategoriesProvider).data ?? []) {
+          unawaited(
+            ref
+                .read(billProvidersProvider(category.code).notifier)
+                .ensureLoaded(),
+          );
+        }
+      }
+    },
   );
 
   /// Tappable rows in one grouped card, as on the Account settings.
@@ -238,85 +271,69 @@ class _BillPaymentFlowState extends ConsumerState<BillPaymentFlow> {
     VoidCallback onTap,
   ) => SettingsTile(icon: icon, title: title, subtitle: subtitle, onTap: onTap);
 
-  static IconData _iconOf(BillerGroup? group) => billerGroupIcon(group);
-
-  /// The tile this biller belongs to: the one opened, or (from More) the
-  /// one its name and category suggest.
-  BillerGroup? _groupOf(Biller biller) =>
-      widget.group == BillerGroup.all ? BillerGroup.of(biller) : widget.group;
-
-  /// Billers sorted by name, recomputed only when the list itself changes.
-  List<Biller>? _billerSource;
-  List<Biller> _sortedBillers = const [];
-  List<Biller> _sorted(List<Biller> source) {
-    if (!identical(source, _billerSource)) {
-      _billerSource = source;
-      _sortedBillers = [...source]
-        ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
-    }
-    return _sortedBillers;
-  }
+  /// A provider row with its logo, or its category's icon without one.
+  Widget _providerTile(
+    BillCategoryCode category,
+    BillProvider provider,
+    VoidCallback onTap,
+  ) => SettingsTile(
+    icon: billCategoryIcon(category),
+    iconUrl: provider.logoUrl,
+    title: provider.name,
+    subtitle: provider.customerIdLabel,
+    onTap: onTap,
+  );
 
   List<Widget> _categories() {
-    final state = ref.watch(billerCategoriesProvider);
+    final state = ref.watch(billCategoriesProvider);
     final notice = _catalogueState(
       state,
-      ref.read(billerCategoriesProvider.notifier).load,
+      ref.read(billCategoriesProvider.notifier).load,
       'No bill categories are available.',
     );
     if (notice != null) return [notice];
-    // Once billers are known, a category with none is left out.
-    final loadedBillers = ref.watch(billersProvider).data;
-    final withBillers = loadedBillers == null
-        ? null
-        : {for (final biller in loadedBillers) biller.categoryId};
     final categories = [
       for (final category in state.data!)
-        if ((withBillers == null || withBillers.contains(category.id)) &&
-            _matchesQuery(category.name))
-          category,
+        if (_matchesQuery(category.name)) category,
     ];
-    final categoryById = {for (final c in state.data!) c.id: c};
-    final billers = _query.isEmpty
-        ? const <Biller>[]
+    final providers = _query.isEmpty
+        ? const <(BillCategoryCode, BillProvider)>[]
         : [
-            for (final biller in _sorted(
-              ref.watch(billersProvider).data ?? const [],
-            ))
-              if (categoryById.containsKey(biller.categoryId) &&
-                  _matchesQuery(biller.name))
-                biller,
+            for (final category in state.data!)
+              for (final provider
+                  in ref.watch(billProvidersProvider(category.code)).data ??
+                      const <BillProvider>[])
+                if (_matchesQuery(provider.name)) (category.code, provider),
           ];
     return [
       const FlowHeading('What would you like to pay?'),
-      _search('Search categories or billers', autofocus: widget.searchFirst),
-      if (categories.isEmpty && billers.isEmpty)
+      _search('Search categories or providers', autofocus: widget.searchFirst),
+      if (categories.isEmpty && providers.isEmpty)
         const ApiStateCard(
           title: 'No matches',
-          message: 'No category or biller matches your search.',
+          message: 'No category or provider matches your search.',
           tone: ApiStateTone.info,
         ),
       if (categories.isNotEmpty)
         _group([
           for (final category in categories)
             _tile(
-              _iconOf(BillerGroup.ofCategory(category.name)),
+              billCategoryIcon(category.code),
               category.name,
-              category.description ?? 'See billers',
-              () => _go(_Step.biller, () => _category = category),
+              'See providers',
+              () => _go(_Step.provider, () => _category = category.code),
             ),
         ]),
-      if (billers.isNotEmpty) ...[
+      if (providers.isNotEmpty) ...[
         if (categories.isNotEmpty) const SizedBox(height: BocSpace.md),
         _group([
-          for (final biller in billers)
-            _tile(
-              _iconOf(_groupOf(biller)),
-              biller.name,
-              biller.customerFieldLabel,
-              () => _go(_Step.item, () {
-                _category = categoryById[biller.categoryId];
-                _biller = biller;
+          for (final (category, provider) in providers)
+            _providerTile(
+              category,
+              provider,
+              () => _go(_Step.product, () {
+                _category = category;
+                _provider = provider;
               }),
             ),
         ]),
@@ -324,103 +341,97 @@ class _BillPaymentFlowState extends ConsumerState<BillPaymentFlow> {
     ];
   }
 
-  /// The category the flow was opened on, once the categories are loaded.
-  BillerCategory? _openedCategory() {
-    final id = widget.categoryId;
-    if (id == null) return null;
-    return ref
-        .watch(billerCategoriesProvider)
-        .data
-        ?.where((c) => c.id == id)
-        .firstOrNull;
-  }
-
-  List<Widget> _billers() {
-    if (_category == null && widget.categoryId != null) {
-      final categories = ref.watch(billerCategoriesProvider);
-      final notice = _catalogueState(
-        categories,
-        ref.read(billerCategoriesProvider.notifier).load,
-        'No bill categories are available.',
-      );
-      if (notice != null) return [notice];
-      _category = _openedCategory();
-      if (_category == null) {
-        return const [
-          ApiStateCard(
-            title: 'Category unavailable',
-            message: 'This bill category is no longer available.',
-            tone: ApiStateTone.info,
-          ),
-        ];
-      }
-    }
+  List<Widget> _providers() {
     final category = _category;
-    final state = ref.watch(billersProvider);
+    if (category == null) return const [];
+    final state = ref.watch(billProvidersProvider(category));
     final notice = _catalogueState(
       state,
-      ref.read(billersProvider.notifier).load,
-      'No billers are available.',
+      ref.read(billProvidersProvider(category).notifier).load,
+      'No providers are available.',
     );
-    final byCategory = widget.group == BillerGroup.all;
     if (notice != null) return [notice];
-    if (byCategory && category == null) return const [];
-    final billers = [
-      for (final biller in _sorted(state.data!))
-        if ((byCategory
-                ? biller.categoryId == category!.id
-                : widget.group.matches(biller)) &&
-            _matchesQuery(biller.name))
-          biller,
+    final all = state.data!;
+    final providers = [
+      for (final provider in all)
+        if (_matchesQuery(provider.name)) provider,
     ];
     return [
-      FlowHeading(byCategory ? category!.name : 'Choose a provider'),
-      _search('Search billers'),
-      if (billers.isEmpty)
-        ApiStateCard(
-          title: _query.isEmpty ? 'No billers' : 'No matches',
-          message: _query.isEmpty
-              ? 'No billers are available here yet.'
-              : 'No biller matches your search.',
+      FlowHeading(
+        widget.category == null ? _categoryName(category) : 'Choose a provider',
+      ),
+      if (all.length > 6) _search('Search providers'),
+      if (providers.isEmpty)
+        const ApiStateCard(
+          title: 'No matches',
+          message: 'No provider matches your search.',
           tone: ApiStateTone.info,
         )
       else
         _group([
-          for (final biller in billers)
-            _tile(
-              _iconOf(_groupOf(biller)),
-              biller.name,
-              biller.customerFieldLabel,
-              () => _go(_Step.item, () => _biller = biller),
+          for (final provider in providers)
+            _providerTile(
+              category,
+              provider,
+              () => _go(_Step.product, () => _provider = provider),
             ),
         ]),
     ];
   }
 
-  List<Widget> _items() {
-    final biller = _biller;
-    final state = ref.watch(paymentItemsProvider);
-    final notice = _catalogueState(
-      state,
-      ref.read(paymentItemsProvider.notifier).load,
-      'No plans are available.',
-    );
-    if (notice != null || biller == null) return [?notice];
-    final items = [
-      for (final item in state.data!)
-        if (item.billerId == biller.id) item,
-    ];
+  List<Widget> _products() {
+    final provider = _provider;
+    if (provider == null) return const [];
+    final state = ref.watch(billProductsProvider(provider.providerId));
+    final retry = ref
+        .read(billProductsProvider(provider.providerId).notifier)
+        .load;
+    final heading = FlowHeading(provider.name);
+    // Prices are live: a list held from an earlier load may be stale, so it
+    // is never shown while a load runs or after one fails.
+    if (state.isLoading || state.status == ServiceStatus.idle) {
+      return [heading, const ApiLoadingSection(label: 'Loading prices')];
+    }
+    final products = state.data;
+    if (state.isError ||
+        (products == null && state.status != ServiceStatus.empty)) {
+      return [
+        heading,
+        switch (state.statusCode) {
+          404 => const ApiStateCard(
+            title: "This provider isn't available",
+            message: 'Choose another provider.',
+            tone: ApiStateTone.info,
+          ),
+          500 => ApiStateCard(
+            title: "Prices aren't available right now",
+            message: 'Please try again in a moment.',
+            tone: ApiStateTone.error,
+            actionLabel: 'Retry',
+            onAction: retry,
+          ),
+          _ => ApiStateCard(
+            title: 'Unavailable',
+            message: state.message ?? 'We could not load the plans.',
+            tone: ApiStateTone.error,
+            actionLabel: 'Retry',
+            onAction: retry,
+          ),
+        },
+      ];
+    }
+    final all = products ?? const <BillProduct>[];
     final shown = [
-      for (final item in items)
-        if (_matchesQuery(item.name)) item,
+      for (final product in all)
+        if (_matchesQuery(product.name)) product,
     ];
     return [
-      FlowHeading(biller.name),
-      if (items.length > 6) _search('Search plans'),
-      if (items.isEmpty)
+      heading,
+      if (all.length > 6) _search('Search plans'),
+      if (all.isEmpty)
         const ApiStateCard(
           title: 'No plans',
-          message: 'This biller has no plans available.',
+          message: 'This provider has no plans available.',
           tone: ApiStateTone.info,
         )
       else if (shown.isEmpty)
@@ -431,15 +442,13 @@ class _BillPaymentFlowState extends ConsumerState<BillPaymentFlow> {
         )
       else
         _group([
-          for (final item in shown)
+          for (final product in shown)
             _tile(
               IconsaxPlusLinear.receipt_item,
-              item.name,
-              item.amountNaira == null
-                  ? 'Enter your amount'
-                  : formatApiAmount(item.amountNaira, currency: 'NGN') ?? '',
+              product.name,
+              _priceOf(product),
               () => _go(_Step.details, () {
-                _item = item;
+                _product = product;
                 _amount.clear();
               }),
             ),
@@ -447,34 +456,58 @@ class _BillPaymentFlowState extends ConsumerState<BillPaymentFlow> {
     ];
   }
 
+  static String _priceOf(BillProduct product) {
+    final price =
+        formatApiAmount(product.amountNaira, currency: 'NGN') ??
+        product.amountNaira;
+    return switch (product.amountType) {
+      BillAmountType.fixed => price,
+      BillAmountType.minimum => 'From $price',
+    };
+  }
+
   List<Widget> _details() {
-    final biller = _biller;
-    final item = _item;
-    if (biller == null || item == null) return const [];
+    final (category, provider, product) = (_category, _provider, _product);
+    if (category == null || provider == null || product == null) {
+      return const [];
+    }
     final available = ref
         .watch(customerBankAccountsProvider)
         .data
         ?.activeFlexAccount
         ?.availableBalance;
-    final fixed = item.amountNaira;
-    final amount = amountWithin(fixed ?? _amount.text, available, naira: true);
+    final entered = product.amountType == BillAmountType.minimum;
+    final amount = amountWithin(
+      entered ? _amount.text : product.amountNaira,
+      available,
+      naira: true,
+    );
     final customerId = _customerId.text.trim();
-    final group = _groupOf(biller);
-    final phoneBiller =
-        group == BillerGroup.airtime || group == BillerGroup.data;
+    final phone =
+        category == BillCategoryCode.airtime ||
+        category == BillCategoryCode.data;
     final customerIdValid =
         customerId.isNotEmpty &&
-        (!phoneBiller || isValidBillMobileNumber(customerId));
-    final saved = _beneficiaries
+        (!phone || isValidBillMobileNumber(customerId));
+    final priced = amount is ValidMoney
+        ? BillProductDraft.forProduct(
+            provider,
+            product,
+            customerId: customerId,
+            enteredNaira: amount.minorUnits,
+          )
+        : null;
+    final type = category.beneficiaryType;
+    final saved = _beneficiaries && type != null
         ? [
             for (final b
                 in ref.watch(beneficiariesProvider).data ??
                     const <Beneficiary>[])
-              if (b.billerId == biller.id) b,
+              if (b.type == type && b.billerId == provider.providerId) b,
           ]
         : const <Beneficiary>[];
     return [
-      FlowHeading(item.name),
+      FlowHeading(product.name),
       if (saved.isNotEmpty) ...[
         SettingsGroup(
           caption: 'Saved',
@@ -494,10 +527,10 @@ class _BillPaymentFlowState extends ConsumerState<BillPaymentFlow> {
         ),
       ],
       AppTextField(
-        label: biller.customerFieldLabel,
+        label: provider.customerIdLabel,
         controller: _customerId,
-        keyboardType: phoneBiller ? TextInputType.phone : TextInputType.text,
-        inputFormatters: phoneBiller
+        keyboardType: phone ? TextInputType.phone : TextInputType.text,
+        inputFormatters: phone
             ? [
                 FilteringTextInputFormatter.digitsOnly,
                 LengthLimitingTextInputFormatter(11),
@@ -505,7 +538,7 @@ class _BillPaymentFlowState extends ConsumerState<BillPaymentFlow> {
             : null,
         onChanged: (_) => _go(_Step.details),
       ),
-      if (phoneBiller &&
+      if (phone &&
           !customerIdValid &&
           (customerId.length >= 11 || customerId.contains(RegExp(r'[^0-9]'))))
         const FieldError('Enter an 11-digit Nigerian mobile number'),
@@ -513,47 +546,47 @@ class _BillPaymentFlowState extends ConsumerState<BillPaymentFlow> {
       CoreAmountFields(
         input: amount,
         available: available,
-        amount: fixed == null ? _amount : null,
-        fixedAmount: fixed,
+        amount: entered ? _amount : null,
+        fixedAmount: entered ? null : product.amountNaira,
         onChanged: () => _go(_Step.details),
       ),
+      if (amount is ValidMoney && priced == null)
+        FieldError(
+          entered
+              ? 'Enter at least ${_leastOf(product)}'
+              : "This plan can't be paid below ₦50.00",
+        ),
       const SizedBox(height: BocSpace.lg),
       PrimaryButton(
         label: 'Review',
-        onPressed: customerIdValid && amount is ValidMoney
-            ? () {
-                if (phoneBiller && !isValidBillMobileNumber(customerId)) return;
-                _go(
-                  _Step.review,
-                  () => _draft = BillPaymentDraft(
-                    billerId: biller.id,
-                    paymentItemId: item.id,
-                    customerId: customerId,
-                    amountNaira: amount.minorUnits,
-                  ),
-                );
-              }
+        onPressed: customerIdValid && priced != null
+            ? () => _go(_Step.review, () => _draft = priced)
             : null,
       ),
     ];
   }
 
+  /// The least a `minimum` product accepts: its amount, but never under ₦50.
+  static String _leastOf(BillProduct product) {
+    final least = (double.tryParse(product.amountNaira) ?? 0) < 50
+        ? '50.00'
+        : product.amountNaira;
+    return formatApiAmount(least, currency: 'NGN') ?? least;
+  }
+
   List<Widget> _review() {
-    final draft = _draft;
-    final biller = _biller;
-    final item = _item;
-    if (draft == null || biller == null || item == null) return const [];
+    final (draft, provider, product) = (_draft, _provider, _product);
+    if (draft == null || provider == null || product == null) return const [];
     final amount =
-        formatApiAmount(draft.amountNaira, currency: 'NGN') ??
-        draft.amountNaira;
+        formatApiAmount(_nairaOf(draft), currency: 'NGN') ?? _nairaOf(draft);
     return [
       CoreReviewCard(
         caption: "You're paying",
         amount: amount,
         rows: [
-          (label: 'Biller', value: biller.name),
-          (label: 'Plan', value: item.name),
-          (label: biller.customerFieldLabel, value: draft.customerId),
+          (label: 'Provider', value: provider.name),
+          (label: 'Plan', value: product.name),
+          (label: provider.customerIdLabel, value: draft.customerId),
         ],
       ),
       const SizedBox(height: BocSpace.lg),
@@ -561,7 +594,7 @@ class _BillPaymentFlowState extends ConsumerState<BillPaymentFlow> {
     ];
   }
 
-  Future<void> _confirm(BillPaymentDraft draft) async {
+  Future<void> _confirm(BillProductDraft draft) async {
     if (_confirming) return;
     _confirming = true;
     try {
@@ -571,23 +604,22 @@ class _BillPaymentFlowState extends ConsumerState<BillPaymentFlow> {
     }
   }
 
-  Future<void> _approve(BillPaymentDraft draft) async {
-    final biller = _biller;
-    final item = _item;
-    if (biller == null || item == null) return;
+  Future<void> _approve(BillProductDraft draft) async {
+    final provider = _provider;
+    final product = _product;
+    if (provider == null || product == null) return;
     final summary = TransactionSummary(
-      title: 'Pay ${biller.name}',
+      title: 'Pay ${provider.name}',
       amountDisplay:
-          formatApiAmount(draft.amountNaira, currency: 'NGN') ??
-          draft.amountNaira,
+          formatApiAmount(_nairaOf(draft), currency: 'NGN') ?? _nairaOf(draft),
       lines: [
-        ('Plan', item.name),
-        (biller.customerFieldLabel, draft.customerId),
+        ('Plan', product.name),
+        (provider.customerIdLabel, draft.customerId),
       ],
     );
     // Held directly: `ref` is gone once the screen is.
     final approval = ref.read(biometricApprovalProvider.notifier);
-    final payments = ref.read(billPaymentProvider.notifier);
+    final payments = ref.read(billProductPaymentProvider.notifier);
     String? error;
     String? biometricError;
     // "Use PIN instead", or biometrics stopped working, for this payment only.
@@ -652,19 +684,23 @@ class _BillPaymentFlowState extends ConsumerState<BillPaymentFlow> {
   }
 
   List<Widget> _saveBeneficiary() {
-    final draft = _draft;
-    final biller = _biller;
-    final item = _item;
-    final type = biller == null ? null : _groupOf(biller)?.beneficiaryType;
+    final (category, provider, product, draft) = (
+      _category,
+      _provider,
+      _product,
+      _draft,
+    );
+    final type = category?.beneficiaryType;
     if (!_beneficiaries ||
+        category == null ||
+        provider == null ||
+        product == null ||
         draft == null ||
-        biller == null ||
-        item == null ||
         type == null) {
       return const [];
     }
     final saved = (ref.watch(beneficiariesProvider).data ?? const []).any(
-      (b) => b.billerId == biller.id && b.number == draft.customerId,
+      (b) => b.billerId == provider.providerId && b.number == draft.customerId,
     );
     if (saved) return const [];
     return [
@@ -672,12 +708,12 @@ class _BillPaymentFlowState extends ConsumerState<BillPaymentFlow> {
       SaveBeneficiaryButton(
         body: billBeneficiaryRequest(
           type: type,
-          billerId: biller.id,
-          billerName: biller.name,
-          categoryId: biller.categoryId,
-          categoryName: biller.categoryName ?? _category?.name ?? '',
-          paymentItemId: item.id,
-          paymentItemName: item.name,
+          billerId: provider.providerId,
+          billerName: provider.name,
+          categoryId: category.wireValue,
+          categoryName: _categoryName(category),
+          paymentItemId: product.productId,
+          paymentItemName: product.name,
           number: draft.customerId,
         ),
       ),
@@ -685,14 +721,11 @@ class _BillPaymentFlowState extends ConsumerState<BillPaymentFlow> {
   }
 }
 
-/// The icon for a bill tile or category.
-IconData billerGroupIcon(BillerGroup? group) => switch (group) {
-  BillerGroup.airtime => IconsaxPlusLinear.mobile,
-  BillerGroup.data => IconsaxPlusLinear.chart,
-  BillerGroup.electricity => IconsaxPlusLinear.flash,
-  BillerGroup.water => IconsaxPlusLinear.drop,
-  BillerGroup.cableTv => IconsaxPlusLinear.monitor,
-  BillerGroup.internet => IconsaxPlusLinear.wifi,
-  BillerGroup.education => IconsaxPlusLinear.teacher,
-  BillerGroup.all || null => IconsaxPlusLinear.receipt_item,
+/// The icon for a bill category.
+IconData billCategoryIcon(BillCategoryCode? category) => switch (category) {
+  BillCategoryCode.airtime => IconsaxPlusLinear.mobile,
+  BillCategoryCode.data => IconsaxPlusLinear.chart,
+  BillCategoryCode.electricity => IconsaxPlusLinear.flash,
+  BillCategoryCode.cableTv => IconsaxPlusLinear.monitor,
+  null => IconsaxPlusLinear.receipt_item,
 };

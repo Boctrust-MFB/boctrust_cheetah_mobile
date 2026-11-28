@@ -261,6 +261,14 @@ enum BillCategoryCode {
 
   static BillCategoryCode? fromWire(Object? value) =>
       values.where((c) => c.wireValue == value).firstOrNull;
+
+  /// What a saved customer of this category is stored as; null for the
+  /// categories Core cannot save (airtime, data).
+  BeneficiaryType? get beneficiaryType => switch (this) {
+    electricity => BeneficiaryType.electricity,
+    cableTv => BeneficiaryType.cableTv,
+    airtime || data => null,
+  };
 }
 
 /// A category from `GET /me/bills/categories`. Unknown categories are dropped.

@@ -276,6 +276,7 @@ class SettingsTile extends StatelessWidget {
     this.trailing,
     this.onTap,
     this.titleColor,
+    this.iconUrl,
     super.key,
   }) : _toggleValue = null,
        _onToggle = null;
@@ -292,10 +293,15 @@ class SettingsTile extends StatelessWidget {
     this.titleColor,
     super.key,
   }) : onTap = null,
+       iconUrl = null,
        _toggleValue = value,
        _onToggle = onChanged;
 
   final IconData icon;
+
+  /// An https image shown in place of [icon], e.g. a provider logo; [icon]
+  /// stays while it loads and when it fails.
+  final String? iconUrl;
   final String title;
   final String subtitle;
 
@@ -335,15 +341,7 @@ class SettingsTile extends StatelessWidget {
         ),
         child: Row(
           children: [
-            Icon(
-              icon,
-              size: 24,
-              color:
-                  titleColor ??
-                  (theme.brightness == Brightness.dark
-                      ? colors.textPrimary
-                      : BocColors.navy),
-            ),
+            _leading(context, theme, colors),
             const SizedBox(width: BocSpace.sm),
             Expanded(
               child: Column(
@@ -390,5 +388,32 @@ class SettingsTile extends StatelessWidget {
       );
     }
     return InkWell(onTap: onTap, child: row);
+  }
+
+  Widget _leading(
+    BuildContext context,
+    ThemeData theme,
+    BocSemanticColors colors,
+  ) {
+    final fallback = Icon(
+      icon,
+      size: 24,
+      color:
+          titleColor ??
+          (theme.brightness == Brightness.dark
+              ? colors.textPrimary
+              : BocColors.navy),
+    );
+    final url = iconUrl;
+    if (url == null || Uri.tryParse(url)?.scheme != 'https') return fallback;
+    return CachedNetworkImage(
+      imageUrl: url,
+      width: 24,
+      height: 24,
+      fit: BoxFit.contain,
+      memCacheWidth: (24 * MediaQuery.devicePixelRatioOf(context)).round(),
+      placeholder: (_, _) => fallback,
+      errorWidget: (_, _, _) => fallback,
+    );
   }
 }

@@ -16,67 +16,53 @@ import '../../send/screens/send_screens.dart';
 
 enum _PaymentsPage { hub, bills }
 
-/// The Payments hub and its bill, airtime, data and QR destinations.
+/// The Payments hub and its bill, airtime and data destinations.
 class PaymentsScreen extends ConsumerStatefulWidget {
   const PaymentsScreen.hub({super.key})
     : _page = _PaymentsPage.hub,
-      _group = null,
+      _category = null,
       _searchFirst = false,
       _categoryRoute = false;
   const PaymentsScreen.airtime({super.key})
     : _page = _PaymentsPage.bills,
-      _group = BillerGroup.airtime,
+      _category = BillCategoryCode.airtime,
       _searchFirst = false,
       _categoryRoute = false;
   const PaymentsScreen.data({super.key})
     : _page = _PaymentsPage.bills,
-      _group = BillerGroup.data,
+      _category = BillCategoryCode.data,
       _searchFirst = false,
       _categoryRoute = false;
   const PaymentsScreen.electricity({super.key})
     : _page = _PaymentsPage.bills,
-      _group = BillerGroup.electricity,
-      _searchFirst = false,
-      _categoryRoute = false;
-  const PaymentsScreen.water({super.key})
-    : _page = _PaymentsPage.bills,
-      _group = BillerGroup.water,
+      _category = BillCategoryCode.electricity,
       _searchFirst = false,
       _categoryRoute = false;
   const PaymentsScreen.cableTv({super.key})
     : _page = _PaymentsPage.bills,
-      _group = BillerGroup.cableTv,
-      _searchFirst = false,
-      _categoryRoute = false;
-  const PaymentsScreen.internet({super.key})
-    : _page = _PaymentsPage.bills,
-      _group = BillerGroup.internet,
-      _searchFirst = false,
-      _categoryRoute = false;
-  const PaymentsScreen.education({super.key})
-    : _page = _PaymentsPage.bills,
-      _group = BillerGroup.education,
+      _category = BillCategoryCode.cableTv,
       _searchFirst = false,
       _categoryRoute = false;
 
   /// More: every category, chosen by the customer.
   const PaymentsScreen.billers({super.key})
     : _page = _PaymentsPage.bills,
-      _group = BillerGroup.all,
+      _category = null,
       _searchFirst = false,
       _categoryRoute = false;
 
   /// More, opened from the hub's search with its search field focused.
   const PaymentsScreen.search({super.key})
     : _page = _PaymentsPage.bills,
-      _group = BillerGroup.all,
+      _category = null,
       _searchFirst = true,
       _categoryRoute = false;
 
-  /// One category from the hub; its id is the route's `entityId`.
+  /// One category from the hub; its wire value (e.g. `cable_tv`) is the
+  /// route's `entityId`.
   const PaymentsScreen.category({super.key})
     : _page = _PaymentsPage.bills,
-      _group = BillerGroup.all,
+      _category = null,
       _searchFirst = false,
       _categoryRoute = true;
 
@@ -84,8 +70,8 @@ class PaymentsScreen extends ConsumerStatefulWidget {
 
   final bool _categoryRoute;
 
-  /// The bill tile this page opens; null for the hub.
-  final BillerGroup? _group;
+  /// The category this page opens; null for the hub and the category list.
+  final BillCategoryCode? _category;
 
   final bool _searchFirst;
 
@@ -100,29 +86,41 @@ class _PaymentsScreenState extends FlowPageState<PaymentsScreen> {
   @override
   Widget build(BuildContext context) => popScope(switch (widget._page) {
     _PaymentsPage.hub => _paymentsScreen(),
-    _PaymentsPage.bills => _billsPage(widget._group ?? BillerGroup.all),
+    _PaymentsPage.bills => _billsPage(),
   });
 
-  Widget _billsPage(BillerGroup group) {
-    final capability = switch (group) {
-      BillerGroup.airtime => FeatureCapability.airtime,
-      BillerGroup.data => FeatureCapability.data,
+  Widget _billsPage() {
+    final category = widget._categoryRoute
+        ? BillCategoryCode.fromWire(routeArguments.entityId)
+        : widget._category;
+    final capability = switch (category) {
+      BillCategoryCode.airtime => FeatureCapability.airtime,
+      BillCategoryCode.data => FeatureCapability.data,
       _ => FeatureCapability.bills,
     };
-    if (_available(capability)) {
-      return BillPaymentFlow(
-        group: group,
-        searchFirst: widget._searchFirst,
-        categoryId: widget._categoryRoute ? routeArguments.entityId : null,
-        onExit: back,
-        onSectionSelected: goSection,
+    if (!_available(capability)) {
+      return switch (category) {
+        BillCategoryCode.airtime => _airtimeScreen(),
+        BillCategoryCode.data => _dataScreen(),
+        _ => _billerListScreen(),
+      };
+    }
+    if (widget._categoryRoute && category == null) {
+      return unavailablePage(
+        const UnavailableDestination(
+          title: 'Pay bills',
+          heading: 'Category unavailable',
+          message: 'This bill category is no longer available.',
+          section: AppSection.payments,
+        ),
       );
     }
-    return switch (group) {
-      BillerGroup.airtime => _airtimeScreen(),
-      BillerGroup.data => _dataScreen(),
-      _ => _billerListScreen(),
-    };
+    return BillPaymentFlow(
+      category: category,
+      searchFirst: widget._searchFirst,
+      onExit: back,
+      onSectionSelected: goSection,
+    );
   }
 }
 
@@ -178,47 +176,36 @@ extension PaymentsScreens on FlowPageState {
     );
   }
 
-  /// The hub's grid: the categories `GET /me/bills/billers/categories`
-  /// returns, in its order, leaving out any with no billers once those are
-  /// known. The first seven show here; More lists them all.
+  /// The hub's grid: the categories `GET /me/bills/categories` returns, in
+  /// its order.
   List<Widget> _categoryGrid() {
     if (!ref
         .watch(featureAvailabilityProvider(FeatureCapability.bills))
         .isAvailable) {
       return const [];
     }
-    final categoriesState = ref.watch(billerCategoriesProvider);
-    final billers = ref.watch(billersProvider).data;
-    if (categoriesState.status == ServiceStatus.idle ||
-        ref.read(billersProvider).status == ServiceStatus.idle) {
-      Future<void>.microtask(() {
-        ref.read(billerCategoriesProvider.notifier).ensureLoaded();
-        ref.read(billersProvider.notifier).ensureLoaded();
-      });
+    final state = ref.watch(billCategoriesProvider);
+    if (state.status == ServiceStatus.idle) {
+      Future<void>.microtask(
+        ref.read(billCategoriesProvider.notifier).ensureLoaded,
+      );
     }
-    final categories = categoriesState.data;
-    if (categories == null) {
+    final categories = state.data;
+    if (categories == null && state.status != ServiceStatus.empty) {
       return [
-        if (categoriesState.isError)
+        if (state.isLoading || state.status == ServiceStatus.idle)
+          const ApiLoadingSection(label: 'Loading bill categories')
+        else
           ApiStateCard(
             title: 'Bill categories unavailable',
-            message: categoriesState.message ?? 'We could not load them.',
+            message: state.message ?? 'We could not load them.',
             tone: ApiStateTone.error,
             actionLabel: 'Retry',
-            onAction: ref.read(billerCategoriesProvider.notifier).load,
-          )
-        else
-          const ApiLoadingSection(label: 'Loading bill categories'),
+            onAction: ref.read(billCategoriesProvider.notifier).load,
+          ),
       ];
     }
-    final withBillers = billers == null
-        ? null
-        : {for (final biller in billers) biller.categoryId};
-    final shown = [
-      for (final category in categories)
-        if (withBillers == null || withBillers.contains(category.id)) category,
-    ];
-    if (shown.isEmpty) {
+    if (categories == null || categories.isEmpty) {
       return const [
         ApiStateCard(
           title: 'No bill categories',
@@ -227,25 +214,17 @@ extension PaymentsScreens on FlowPageState {
         ),
       ];
     }
-    const visible = 7;
-    final overflow = shown.length > visible + 1;
     return [
-      _BillerGrid(
-        billers: [
-          for (final category in overflow ? shown.take(visible) : shown)
+      _BillGrid(
+        tiles: [
+          for (final category in categories)
             (
-              billCategoryIcon(category.name),
+              billCategoryIcon(category.code),
               category.name,
               () => go(
                 AppRoutes.billerCategory,
-                arguments: AppRouteArguments(entityId: category.id),
+                arguments: AppRouteArguments(entityId: category.code.wireValue),
               ),
-            ),
-          if (overflow)
-            (
-              IconsaxPlusLinear.more,
-              'More',
-              () => go(AppRoutes.billerListMore),
             ),
         ],
         onSearch: () => go(AppRoutes.billerSearch),
@@ -275,17 +254,16 @@ extension PaymentsScreens on FlowPageState {
     section: AppSection.payments,
     heading: 'Bill payments are unavailable',
     message:
-        'Paying electricity, water, TV, internet, and other bills is '
-        'not available yet.',
+        'Paying electricity and cable TV bills is not available yet.',
   );
 }
 
 /// Category grid: four columns, three on narrow screens. Its search field
-/// opens More, where every biller can be searched.
-class _BillerGrid extends StatelessWidget {
-  const _BillerGrid({required this.billers, required this.onSearch});
+/// opens More, where every provider can be searched.
+class _BillGrid extends StatelessWidget {
+  const _BillGrid({required this.tiles, required this.onSearch});
 
-  final List<(IconData, String, VoidCallback)> billers;
+  final List<(IconData, String, VoidCallback)> tiles;
   final VoidCallback onSearch;
 
   @override
@@ -300,7 +278,7 @@ class _BillerGrid extends StatelessWidget {
           readOnly: true,
           onTap: onSearch,
           decoration: const InputDecoration(
-            hintText: 'Search billers',
+            hintText: 'Search providers',
             prefixIcon: Icon(IconsaxPlusLinear.search_normal_1),
           ),
         ),
@@ -315,7 +293,7 @@ class _BillerGrid extends StatelessWidget {
               spacing: gap,
               runSpacing: gap,
               children: [
-                for (final (icon, label, onTap) in billers)
+                for (final (icon, label, onTap) in tiles)
                   SizedBox(
                     width: width,
                     child: BillGridItem(
@@ -332,31 +310,4 @@ class _BillerGrid extends StatelessWidget {
       ],
     );
   }
-}
-
-final _categoryIcons = <(RegExp, IconData)>[
-  (RegExp(r'government|state|tax|ministry|lagos|cbs'), IconsaxPlusLinear.bank),
-  (RegExp(r'betting|lottery|gaming'), IconsaxPlusLinear.game),
-  (RegExp(r'insur|financ|loan|credit|invest'), IconsaxPlusLinear.shield_tick),
-  (RegExp(r'travel|hotel|airline|transport|toll'), IconsaxPlusLinear.airplane),
-  (RegExp(r'donation|religious|aid|grant'), IconsaxPlusLinear.heart),
-  (
-    RegExp(r'shop|merchant|retail|commerce|dealer|distribut'),
-    IconsaxPlusLinear.shop,
-  ),
-  (RegExp(r'wallet|money|card'), IconsaxPlusLinear.wallet_2),
-  (RegExp(r'event|ticket'), IconsaxPlusLinear.ticket),
-  (RegExp(r'association|societ|dues'), IconsaxPlusLinear.people),
-];
-
-/// An icon for a category from its name: a bill tile's icon when the name
-/// suggests one, otherwise a keyword match, otherwise a receipt.
-IconData billCategoryIcon(String name) {
-  final group = BillerGroup.ofCategory(name);
-  if (group != null) return billerGroupIcon(group);
-  final lower = name.toLowerCase();
-  for (final (pattern, icon) in _categoryIcons) {
-    if (pattern.hasMatch(lower)) return icon;
-  }
-  return billerGroupIcon(null);
 }

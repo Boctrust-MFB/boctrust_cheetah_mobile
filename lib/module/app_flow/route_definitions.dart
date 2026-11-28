@@ -166,13 +166,31 @@ const appRouteDefinitions = <String, AppRouteDefinition>{
   AppRoutes.billerListElectricity: AppRouteDefinition.page(
     PaymentsScreen.electricity,
   ),
-  AppRoutes.billerListWater: AppRouteDefinition.page(PaymentsScreen.water),
   AppRoutes.billerListCable: AppRouteDefinition.page(PaymentsScreen.cableTv),
-  AppRoutes.billerListInternet: AppRouteDefinition.page(
-    PaymentsScreen.internet,
+  // Core pays only airtime, data, electricity and cable TV.
+  AppRoutes.billerListWater: AppRouteDefinition.unavailable(
+    UnavailableDestination(
+      title: 'Water',
+      heading: 'Coming soon',
+      message: 'Paying water bills is not available yet.',
+      section: AppSection.payments,
+    ),
   ),
-  AppRoutes.billerListEducation: AppRouteDefinition.page(
-    PaymentsScreen.education,
+  AppRoutes.billerListInternet: AppRouteDefinition.unavailable(
+    UnavailableDestination(
+      title: 'Internet',
+      heading: 'Coming soon',
+      message: 'Paying for internet is not available yet.',
+      section: AppSection.payments,
+    ),
+  ),
+  AppRoutes.billerListEducation: AppRouteDefinition.unavailable(
+    UnavailableDestination(
+      title: 'Education',
+      heading: 'Coming soon',
+      message: 'Paying school and exam fees is not available yet.',
+      section: AppSection.payments,
+    ),
   ),
   AppRoutes.billerListMore: AppRouteDefinition.page(PaymentsScreen.billers),
   AppRoutes.billerSearch: AppRouteDefinition.page(PaymentsScreen.search),
