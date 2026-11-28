@@ -32,15 +32,11 @@ void clearPrivateUserState(Ref ref) {
   ref.read(coreBankProductsProvider.notifier).clear();
   ref.read(coreTransferAttemptProvider.notifier).clear();
   ref.read(interbankBanksProvider.notifier).clear();
-  ref.read(billerCategoriesProvider.notifier).clear();
-  ref.read(billersProvider.notifier).clear();
-  ref.read(paymentItemsProvider.notifier).clear();
   ref.read(billCategoriesProvider.notifier).clear();
   ref.invalidate(billProvidersProvider);
   ref.invalidate(billProductsProvider);
-  ref.read(billProductPaymentProvider.notifier).clear();
-  ref.read(beneficiariesProvider.notifier).clear();
   ref.read(billPaymentProvider.notifier).clear();
+  ref.read(beneficiariesProvider.notifier).clear();
   ref.read(profileImageSignedUrlProvider.notifier).clear();
   ref.read(identityVerificationProvider.notifier).clear();
   ref.read(governmentIdVerificationProvider.notifier).clear();

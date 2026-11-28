@@ -130,9 +130,6 @@ abstract final class CoreApiEndpoints {
   static const intrabankTransferRequeryTemplate =
       '$intrabankTransfers/{retrievalReference}/requery';
 
-  static const billers = '/me/bills/billers';
-  static const billerCategories = '/me/bills/billers/categories';
-  static const paymentItems = '/me/bills/payment-items';
   static const billPayments = '/me/bills/payments';
 
   /// Category → provider → product catalogue; [category] is the wire value

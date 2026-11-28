@@ -58,7 +58,7 @@ class _BillPaymentFlowState extends ConsumerState<BillPaymentFlow> {
   late BillCategoryCode? _category = widget.category;
   BillProvider? _provider;
   BillProduct? _product;
-  BillProductDraft? _draft;
+  BillPaymentDraft? _draft;
 
   /// A payment confirmation is running; a second "Pay" tap is ignored.
   bool _confirming = false;
@@ -72,11 +72,12 @@ class _BillPaymentFlowState extends ConsumerState<BillPaymentFlow> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      ref.read(billProductPaymentProvider.notifier).clear();
+      ref.read(billPaymentProvider.notifier).clear();
       final category = widget.category;
       for (final notifier in <SessionScopedNotifier<Object?>>[
         ref.read(billCategoriesProvider.notifier),
-        if (category != null) ref.read(billProvidersProvider(category).notifier),
+        if (category != null)
+          ref.read(billProvidersProvider(category).notifier),
         ref.read(customerBankAccountsProvider.notifier),
         if (ref
             .read(featureAvailabilityProvider(FeatureCapability.beneficiaries))
@@ -136,16 +137,16 @@ class _BillPaymentFlowState extends ConsumerState<BillPaymentFlow> {
           ?.name ??
       code.title;
 
-  /// The amount a draft sends; [BillProductDraft.forProduct] always sets it.
-  String _nairaOf(BillProductDraft draft) =>
+  /// The amount a draft sends; [BillPaymentDraft.forProduct] always sets it.
+  String _nairaOf(BillPaymentDraft draft) =>
       draft.amountNaira ?? _product?.amountNaira ?? '';
 
   @override
   Widget build(BuildContext context) {
-    final submission = ref.watch(billProductPaymentProvider);
+    final submission = ref.watch(billPaymentProvider);
     // The review stays up under the biometric prompt; the result step opens
     // once the payment is actually sent.
-    ref.listen(billProductPaymentProvider.select((state) => state.inFlight), (
+    ref.listen(billPaymentProvider.select((state) => state.inFlight), (
       _,
       inFlight,
     ) {
@@ -194,7 +195,7 @@ class _BillPaymentFlowState extends ConsumerState<BillPaymentFlow> {
               ],
               onDone: widget.onExit,
               onChangeDetails: () {
-                ref.read(billProductPaymentProvider.notifier).reset();
+                ref.read(billPaymentProvider.notifier).reset();
                 _go(_Step.details);
               },
               acceptedExtra: _saveBeneficiary(),
@@ -534,7 +535,7 @@ class _BillPaymentFlowState extends ConsumerState<BillPaymentFlow> {
         customerId.isNotEmpty &&
         (!phone || isValidBillMobileNumber(customerId));
     final priced = amount is ValidMoney
-        ? BillProductDraft.forProduct(
+        ? BillPaymentDraft.forProduct(
             provider,
             product,
             customerId: customerId,
@@ -638,7 +639,7 @@ class _BillPaymentFlowState extends ConsumerState<BillPaymentFlow> {
     ];
   }
 
-  Future<void> _confirm(BillProductDraft draft) async {
+  Future<void> _confirm(BillPaymentDraft draft) async {
     if (_confirming) return;
     _confirming = true;
     try {
@@ -648,7 +649,7 @@ class _BillPaymentFlowState extends ConsumerState<BillPaymentFlow> {
     }
   }
 
-  Future<void> _approve(BillProductDraft draft) async {
+  Future<void> _approve(BillPaymentDraft draft) async {
     final provider = _provider;
     final product = _product;
     if (provider == null || product == null) return;
@@ -663,7 +664,7 @@ class _BillPaymentFlowState extends ConsumerState<BillPaymentFlow> {
     );
     // Held directly: `ref` is gone once the screen is.
     final approval = ref.read(biometricApprovalProvider.notifier);
-    final payments = ref.read(billProductPaymentProvider.notifier);
+    final payments = ref.read(billPaymentProvider.notifier);
     String? error;
     String? biometricError;
     // "Use PIN instead", or biometrics stopped working, for this payment only.

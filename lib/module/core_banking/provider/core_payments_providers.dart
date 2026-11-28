@@ -35,50 +35,6 @@ class InterbankBanksNotifier
       ref.read(coreTransferServiceProvider).getBanks();
 }
 
-final billerCategoriesProvider =
-    NotifierProvider<
-      BillerCategoriesNotifier,
-      NotifierState<List<BillerCategory>>
-    >(BillerCategoriesNotifier.new);
-
-class BillerCategoriesNotifier
-    extends SessionScopedNotifier<List<BillerCategory>> {
-  @override
-  String get failureMessage => 'Unable to load bill categories.';
-
-  @override
-  Future<NotifierState<List<BillerCategory>>> fetch() =>
-      ref.read(coreBillServiceProvider).getCategories();
-}
-
-final billersProvider =
-    NotifierProvider<BillersNotifier, NotifierState<List<Biller>>>(
-      BillersNotifier.new,
-    );
-
-class BillersNotifier extends SessionScopedNotifier<List<Biller>> {
-  @override
-  String get failureMessage => 'Unable to load billers.';
-
-  @override
-  Future<NotifierState<List<Biller>>> fetch() =>
-      ref.read(coreBillServiceProvider).getBillers();
-}
-
-final paymentItemsProvider =
-    NotifierProvider<PaymentItemsNotifier, NotifierState<List<PaymentItem>>>(
-      PaymentItemsNotifier.new,
-    );
-
-class PaymentItemsNotifier extends SessionScopedNotifier<List<PaymentItem>> {
-  @override
-  String get failureMessage => 'Unable to load plans.';
-
-  @override
-  Future<NotifierState<List<PaymentItem>>> fetch() =>
-      ref.read(coreBillServiceProvider).getPaymentItems();
-}
-
 final billCategoriesProvider =
     NotifierProvider<BillCategoriesNotifier, NotifierState<List<BillCategory>>>(
       BillCategoriesNotifier.new,
@@ -201,6 +157,8 @@ final billPaymentProvider =
       CoreSubmissionState<BillPaymentDraft>
     >(BillPaymentNotifier.new);
 
+/// Pays a provider product. A 409 or 422 is a definite rejection, so `reset()`
+/// offers "Try again".
 class BillPaymentNotifier extends CoreSubmissionNotifier<BillPaymentDraft> {
   @override
   Future<CoreRejection?> precheck(BillPaymentDraft draft) async =>
@@ -234,47 +192,4 @@ class BillPaymentNotifier extends CoreSubmissionNotifier<BillPaymentDraft> {
       : ref
             .read(coreBillServiceProvider)
             .pay(draft, transactionPin: transactionPin);
-}
-
-final billProductPaymentProvider =
-    NotifierProvider<
-      BillProductPaymentNotifier,
-      CoreSubmissionState<BillProductDraft>
-    >(BillProductPaymentNotifier.new);
-
-/// Pays a provider product. A 409 or 422 is a definite rejection, so `reset()`
-/// offers "Try again".
-class BillProductPaymentNotifier
-    extends CoreSubmissionNotifier<BillProductDraft> {
-  @override
-  Future<CoreRejection?> precheck(BillProductDraft draft) async =>
-      switch (await ref.read(freshFlexDebitCheckProvider)()) {
-        FlexDebitCheck.allowed => null,
-        FlexDebitCheck.frozen => CoreRejection.billSourcePaused,
-        FlexDebitCheck.unconfirmed => CoreRejection.sourceUnconfirmed,
-      };
-
-  @override
-  void onSettled(CoreSubmissionOutcome outcome) {
-    if (outcome is AcceptedSubmission || outcome is UnknownSubmission) {
-      unawaited(ref.read(refreshFlexTransactionHistoryProvider)());
-      unawaited(ref.read(customerBankAccountsProvider.notifier).load());
-    } else if (outcome case RejectedSubmission(
-      reason: CoreRejection.accountRestricted,
-    )) {
-      unawaited(ref.read(customerBankAccountsProvider.notifier).load());
-    }
-  }
-
-  @override
-  Future<ServiceResponse<CoreTransferAck>> send(
-    BillProductDraft draft, {
-    String? transactionPin,
-  }) => transactionPin == null
-      ? Future.value(
-          const ServiceResponse.error('Enter a valid transaction PIN.'),
-        )
-      : ref
-            .read(coreBillServiceProvider)
-            .payProduct(draft, transactionPin: transactionPin);
 }

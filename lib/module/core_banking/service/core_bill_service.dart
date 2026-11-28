@@ -20,24 +20,6 @@ class CoreBillService {
   const CoreBillService(this._api);
   final ApiService? _api;
 
-  static const _categoriesLabel = ApiCallLabel(
-    feature: 'bills',
-    action: 'view_biller_categories',
-    stage: 'load',
-    endpoint: CoreApiEndpoints.billerCategories,
-  );
-  static const _billersLabel = ApiCallLabel(
-    feature: 'bills',
-    action: 'view_billers',
-    stage: 'load',
-    endpoint: CoreApiEndpoints.billers,
-  );
-  static const _paymentItemsLabel = ApiCallLabel(
-    feature: 'bills',
-    action: 'view_payment_items',
-    stage: 'load',
-    endpoint: CoreApiEndpoints.paymentItems,
-  );
   static const _payLabel = ApiCallLabel(
     feature: 'bills',
     action: 'pay_bill',
@@ -84,21 +66,6 @@ class CoreBillService {
     );
   }
 
-  Future<NotifierState<List<BillerCategory>>> getCategories() => _read(
-    CoreApiEndpoints.billerCategories,
-    _categoriesLabel,
-    BillerCategory.listFromJson,
-  );
-
-  Future<NotifierState<List<Biller>>> getBillers() =>
-      _read(CoreApiEndpoints.billers, _billersLabel, Biller.listFromJson);
-
-  Future<NotifierState<List<PaymentItem>>> getPaymentItems() => _read(
-    CoreApiEndpoints.paymentItems,
-    _paymentItemsLabel,
-    PaymentItem.listFromJson,
-  );
-
   Future<NotifierState<List<BillCategory>>> getBillCategories() => _read(
     CoreApiEndpoints.billCategories,
     _billCategoriesLabel,
@@ -122,32 +89,9 @@ class CoreBillService {
         pathTemplate: CoreApiEndpoints.billProductsTemplate,
       );
 
-  /// Sends exactly one POST and never retries.
+  /// Pays a provider product. Sends exactly one POST and never retries.
   Future<ServiceResponse<CoreTransferAck>> pay(
     BillPaymentDraft draft, {
-    required String transactionPin,
-  }) async {
-    if (!RegExp(r'^\d{4}$').hasMatch(transactionPin)) {
-      return const ServiceResponse.error('Enter a valid transaction PIN.');
-    }
-    final api = _api;
-    if (api == null) {
-      return const ServiceResponse<CoreTransferAck>(
-        status: ServiceStatus.blocked,
-        message: _billsUnavailable,
-      );
-    }
-    return api.postData<CoreTransferAck>(
-      CoreApiEndpoints.billPayments,
-      data: {...draft.toJson(), 'transactionPin': transactionPin},
-      parser: CoreTransferAck.fromJson,
-      requestExtra: {apiCallLabelKey: _payLabel},
-    );
-  }
-
-  /// Pays a provider product. Sends exactly one POST and never retries.
-  Future<ServiceResponse<CoreTransferAck>> payProduct(
-    BillProductDraft draft, {
     required String transactionPin,
   }) async {
     if (!RegExp(r'^\d{4}$').hasMatch(transactionPin)) {

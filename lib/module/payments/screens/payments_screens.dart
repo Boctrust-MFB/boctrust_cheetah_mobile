@@ -253,8 +253,7 @@ extension PaymentsScreens on FlowPageState {
     title: 'Bill payments',
     section: AppSection.payments,
     heading: 'Bill payments are unavailable',
-    message:
-        'Paying electricity and cable TV bills is not available yet.',
+    message: 'Paying electricity and cable TV bills is not available yet.',
   );
 }
 
