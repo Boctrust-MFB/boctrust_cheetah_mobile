@@ -79,6 +79,61 @@ class PaymentItemsNotifier extends SessionScopedNotifier<List<PaymentItem>> {
       ref.read(coreBillServiceProvider).getPaymentItems();
 }
 
+final billCategoriesProvider =
+    NotifierProvider<BillCategoriesNotifier, NotifierState<List<BillCategory>>>(
+      BillCategoriesNotifier.new,
+    );
+
+class BillCategoriesNotifier extends SessionScopedNotifier<List<BillCategory>> {
+  @override
+  String get failureMessage => 'Unable to load bill categories.';
+
+  @override
+  Future<NotifierState<List<BillCategory>>> fetch() =>
+      ref.read(coreBillServiceProvider).getBillCategories();
+}
+
+/// The providers of one category.
+final billProvidersProvider =
+    NotifierProvider.family<
+      BillProvidersNotifier,
+      NotifierState<List<BillProvider>>,
+      BillCategoryCode
+    >(BillProvidersNotifier.new);
+
+class BillProvidersNotifier extends SessionScopedNotifier<List<BillProvider>> {
+  BillProvidersNotifier(this.category);
+  final BillCategoryCode category;
+
+  @override
+  String get failureMessage => 'Unable to load providers.';
+
+  @override
+  Future<NotifierState<List<BillProvider>>> fetch() =>
+      ref.read(coreBillServiceProvider).getBillProviders(category);
+}
+
+/// The live-priced products of one provider. Call `load()` each time the
+/// product step opens.
+final billProductsProvider =
+    NotifierProvider.family<
+      BillProductsNotifier,
+      NotifierState<List<BillProduct>>,
+      String
+    >(BillProductsNotifier.new);
+
+class BillProductsNotifier extends SessionScopedNotifier<List<BillProduct>> {
+  BillProductsNotifier(this.providerId);
+  final String providerId;
+
+  @override
+  String get failureMessage => 'Unable to load plans.';
+
+  @override
+  Future<NotifierState<List<BillProduct>>> fetch() =>
+      ref.read(coreBillServiceProvider).getBillProducts(providerId);
+}
+
 final beneficiariesProvider =
     NotifierProvider<BeneficiariesNotifier, NotifierState<List<Beneficiary>>>(
       BeneficiariesNotifier.new,
@@ -179,4 +234,47 @@ class BillPaymentNotifier extends CoreSubmissionNotifier<BillPaymentDraft> {
       : ref
             .read(coreBillServiceProvider)
             .pay(draft, transactionPin: transactionPin);
+}
+
+final billProductPaymentProvider =
+    NotifierProvider<
+      BillProductPaymentNotifier,
+      CoreSubmissionState<BillProductDraft>
+    >(BillProductPaymentNotifier.new);
+
+/// Pays a provider product. A 409 or 422 is a definite rejection, so `reset()`
+/// offers "Try again".
+class BillProductPaymentNotifier
+    extends CoreSubmissionNotifier<BillProductDraft> {
+  @override
+  Future<CoreRejection?> precheck(BillProductDraft draft) async =>
+      switch (await ref.read(freshFlexDebitCheckProvider)()) {
+        FlexDebitCheck.allowed => null,
+        FlexDebitCheck.frozen => CoreRejection.billSourcePaused,
+        FlexDebitCheck.unconfirmed => CoreRejection.sourceUnconfirmed,
+      };
+
+  @override
+  void onSettled(CoreSubmissionOutcome outcome) {
+    if (outcome is AcceptedSubmission || outcome is UnknownSubmission) {
+      unawaited(ref.read(refreshFlexTransactionHistoryProvider)());
+      unawaited(ref.read(customerBankAccountsProvider.notifier).load());
+    } else if (outcome case RejectedSubmission(
+      reason: CoreRejection.accountRestricted,
+    )) {
+      unawaited(ref.read(customerBankAccountsProvider.notifier).load());
+    }
+  }
+
+  @override
+  Future<ServiceResponse<CoreTransferAck>> send(
+    BillProductDraft draft, {
+    String? transactionPin,
+  }) => transactionPin == null
+      ? Future.value(
+          const ServiceResponse.error('Enter a valid transaction PIN.'),
+        )
+      : ref
+            .read(coreBillServiceProvider)
+            .payProduct(draft, transactionPin: transactionPin);
 }

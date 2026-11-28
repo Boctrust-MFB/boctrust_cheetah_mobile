@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../app/core_api_endpoints.dart';
 import '../../../app/core_network.dart';
 import '../../../app/error_reporting.dart';
+import '../../../app/interceptors.dart';
 import '../../../app/network.dart';
 import '../../../app/services.dart';
 import '../model/bill_models.dart';
@@ -44,18 +45,41 @@ class CoreBillService {
     endpoint: CoreApiEndpoints.billPayments,
   );
 
+  static const _billCategoriesLabel = ApiCallLabel(
+    feature: 'bills',
+    action: 'view_bill_categories',
+    stage: 'load',
+    endpoint: CoreApiEndpoints.billCategories,
+  );
+  static const _billProvidersLabel = ApiCallLabel(
+    feature: 'bills',
+    action: 'view_bill_providers',
+    stage: 'load',
+    endpoint: CoreApiEndpoints.billProvidersTemplate,
+  );
+  static const _billProductsLabel = ApiCallLabel(
+    feature: 'bills',
+    action: 'view_bill_products',
+    stage: 'load',
+    endpoint: CoreApiEndpoints.billProductsTemplate,
+  );
+
   Future<NotifierState<T>> _read<T>(
     String path,
     ApiCallLabel label,
-    T Function(Object? json) parser,
-  ) async {
+    T Function(Object? json) parser, {
+    String? pathTemplate,
+  }) async {
     final api = _api;
     if (api == null) return const NotifierState.blocked(_billsUnavailable);
     return NotifierState.fromResponse(
       await api.getData<T>(
         path,
         parser: parser,
-        requestExtra: {apiCallLabelKey: label},
+        requestExtra: {
+          apiCallLabelKey: label,
+          LoggingInterceptor.privacySensitivePathKey: ?pathTemplate,
+        },
       ),
     );
   }
@@ -75,9 +99,55 @@ class CoreBillService {
     PaymentItem.listFromJson,
   );
 
+  Future<NotifierState<List<BillCategory>>> getBillCategories() => _read(
+    CoreApiEndpoints.billCategories,
+    _billCategoriesLabel,
+    BillCategory.listFromJson,
+  );
+
+  Future<NotifierState<List<BillProvider>>> getBillProviders(
+    BillCategoryCode category,
+  ) => _read(
+    CoreApiEndpoints.billProviders(category.wireValue),
+    _billProvidersLabel,
+    BillProvider.listFromJson,
+    pathTemplate: CoreApiEndpoints.billProvidersTemplate,
+  );
+
+  Future<NotifierState<List<BillProduct>>> getBillProducts(String providerId) =>
+      _read(
+        CoreApiEndpoints.billProducts(providerId),
+        _billProductsLabel,
+        BillProduct.listFromJson,
+        pathTemplate: CoreApiEndpoints.billProductsTemplate,
+      );
+
   /// Sends exactly one POST and never retries.
   Future<ServiceResponse<CoreTransferAck>> pay(
     BillPaymentDraft draft, {
+    required String transactionPin,
+  }) async {
+    if (!RegExp(r'^\d{4}$').hasMatch(transactionPin)) {
+      return const ServiceResponse.error('Enter a valid transaction PIN.');
+    }
+    final api = _api;
+    if (api == null) {
+      return const ServiceResponse<CoreTransferAck>(
+        status: ServiceStatus.blocked,
+        message: _billsUnavailable,
+      );
+    }
+    return api.postData<CoreTransferAck>(
+      CoreApiEndpoints.billPayments,
+      data: {...draft.toJson(), 'transactionPin': transactionPin},
+      parser: CoreTransferAck.fromJson,
+      requestExtra: {apiCallLabelKey: _payLabel},
+    );
+  }
+
+  /// Pays a provider product. Sends exactly one POST and never retries.
+  Future<ServiceResponse<CoreTransferAck>> payProduct(
+    BillProductDraft draft, {
     required String transactionPin,
   }) async {
     if (!RegExp(r'^\d{4}$').hasMatch(transactionPin)) {
