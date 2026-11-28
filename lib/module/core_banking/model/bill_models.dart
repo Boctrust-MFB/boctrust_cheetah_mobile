@@ -247,3 +247,201 @@ class BillPaymentDraft extends Equatable {
   @override
   List<Object?> get props => [billerId, paymentItemId, customerId, amountNaira];
 }
+
+/// The categories of `GET /me/bills/categories`.
+enum BillCategoryCode {
+  cableTv('cable_tv', 'Cable TV'),
+  electricity('electricity', 'Electricity'),
+  airtime('airtime', 'Airtime'),
+  data('data', 'Data');
+
+  const BillCategoryCode(this.wireValue, this.title);
+  final String wireValue;
+  final String title;
+
+  static BillCategoryCode? fromWire(Object? value) =>
+      values.where((c) => c.wireValue == value).firstOrNull;
+}
+
+/// A category from `GET /me/bills/categories`. Unknown categories are dropped.
+class BillCategory extends Equatable {
+  const BillCategory({required this.code, required this.name});
+
+  final BillCategoryCode code;
+  final String name;
+
+  static List<BillCategory> listFromJson(Object? json) => List.unmodifiable([
+    for (final row in coreRows(json, const ['data', 'categories', 'items']))
+      if (row is Map)
+        if ((BillCategoryCode.fromWire(row['category']), coreText(row['name']))
+            case (final BillCategoryCode code, final String name))
+          BillCategory(code: code, name: name),
+  ]);
+
+  @override
+  List<Object?> get props => [code, name];
+}
+
+/// A provider from `GET /me/bills/categories/{category}/providers`.
+class BillProvider extends Equatable {
+  const BillProvider({
+    required this.providerId,
+    required this.name,
+    required this.customerIdLabel,
+    this.logoUrl,
+  });
+
+  final String providerId;
+  final String name;
+
+  /// What the provider calls the customer's identifier (e.g. "Meter No").
+  final String customerIdLabel;
+  final String? logoUrl;
+
+  static List<BillProvider> listFromJson(Object? json) => List.unmodifiable([
+    for (final row in coreRows(json, const ['data', 'providers', 'items']))
+      if (row is Map)
+        if ((coreId(row['providerId']), coreText(row['name'])) case (
+          final String providerId,
+          final String name,
+        ))
+          BillProvider(
+            providerId: providerId,
+            name: name,
+            customerIdLabel: coreText(row['customerIdLabel']) ?? 'Customer ID',
+            logoUrl: coreText(row['logoUrl']),
+          ),
+  ]);
+
+  @override
+  List<Object?> get props => [providerId, name, customerIdLabel, logoUrl];
+}
+
+/// How a product is priced: `fixed` is paid at its price, `minimum` is paid
+/// at an amount the customer enters, at least the price.
+enum BillAmountType {
+  fixed,
+  minimum;
+
+  static BillAmountType? fromWire(Object? value) =>
+      values.where((t) => t.name == value).firstOrNull;
+}
+
+/// The least Core accepts for a bill payment, in kobo (₦50).
+final _minimumBillKobo = BigInt.from(5000);
+
+final _nairaPattern = RegExp(r'^(\d+)(?:\.(\d{1,2}))?$');
+
+/// Whole kobo for a Naira string with at most two decimals, else null.
+BigInt? _koboFromNaira(String? naira) {
+  final match = naira == null ? null : _nairaPattern.firstMatch(naira.trim());
+  if (match == null) return null;
+  final fraction = (match.group(2) ?? '').padRight(2, '0');
+  return BigInt.parse(match.group(1)!) * BigInt.from(100) +
+      BigInt.parse(fraction);
+}
+
+String _nairaFromKoboValue(BigInt kobo) {
+  final hundred = BigInt.from(100);
+  return '${kobo ~/ hundred}.${(kobo % hundred).toString().padLeft(2, '0')}';
+}
+
+/// A product from `GET /me/bills/providers/{providerId}/products`.
+class BillProduct extends Equatable {
+  const BillProduct({
+    required this.productId,
+    required this.name,
+    required this.amountType,
+    required this.amountNaira,
+  });
+
+  final String productId;
+  final String name;
+  final BillAmountType amountType;
+
+  /// Two-decimal Naira: the price for `fixed`, the least for `minimum`.
+  final String amountNaira;
+
+  static List<BillProduct> listFromJson(Object? json) => List.unmodifiable([
+    for (final row in coreRows(json, const ['data', 'products', 'items']))
+      if (row is Map)
+        if ((
+              coreId(row['productId']),
+              coreText(row['name']),
+              BillAmountType.fromWire(row['amountType']),
+              _koboFromNaira(coreNaira(row['amount'])),
+            )
+            case (
+              final String productId,
+              final String name,
+              final BillAmountType amountType,
+              final BigInt kobo,
+            ))
+          BillProduct(
+            productId: productId,
+            name: name,
+            amountType: amountType,
+            amountNaira: _nairaFromKoboValue(kobo),
+          ),
+  ]);
+
+  @override
+  List<Object?> get props => [productId, name, amountType, amountNaira];
+}
+
+/// One bill, airtime or data payment, as reviewed. The PIN is added when
+/// submitting and is never part of the draft.
+class BillProductDraft extends Equatable {
+  const BillProductDraft({
+    required this.providerId,
+    required this.productId,
+    required this.customerId,
+    this.amountNaira,
+  });
+
+  final String providerId;
+  final String productId;
+
+  /// The customer's identifier with the provider (meter, smartcard, phone).
+  final String customerId;
+
+  /// Two-decimal Naira string; null leaves the amount to Core.
+  final String? amountNaira;
+
+  /// The draft for [product], or null when a `minimum` amount is below the
+  /// product's amount or ₦50. A `fixed` product always sends its own price.
+  static BillProductDraft? forProduct(
+    BillProvider provider,
+    BillProduct product, {
+    required String customerId,
+    String? enteredNaira,
+  }) {
+    final price = _koboFromNaira(product.amountNaira);
+    final amount = switch (product.amountType) {
+      BillAmountType.fixed => price,
+      BillAmountType.minimum => _koboFromNaira(enteredNaira),
+    };
+    if (amount == null || price == null || amount < _minimumBillKobo) {
+      return null;
+    }
+    if (product.amountType == BillAmountType.minimum && amount < price) {
+      return null;
+    }
+    return BillProductDraft(
+      providerId: provider.providerId,
+      productId: product.productId,
+      customerId: customerId,
+      amountNaira: _nairaFromKoboValue(amount),
+    );
+  }
+
+  Map<String, Object?> toJson() => {
+    'providerId': providerId,
+    'productId': productId,
+    'customerId': customerId,
+    if (amountNaira != null) 'amount': amountNaira,
+  };
+
+  @override
+  List<Object?> get props => [providerId, productId, customerId, amountNaira];
+}

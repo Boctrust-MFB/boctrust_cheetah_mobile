@@ -135,6 +135,17 @@ abstract final class CoreApiEndpoints {
   static const paymentItems = '/me/bills/payment-items';
   static const billPayments = '/me/bills/payments';
 
+  /// Category → provider → product catalogue; [category] is the wire value
+  /// (`cable_tv`, `electricity`, `airtime`, `data`).
+  static const billCategories = '/me/bills/categories';
+  static String billProviders(String category) =>
+      '$billCategories/${Uri.encodeComponent(category)}/providers';
+  static const billProvidersTemplate = '$billCategories/{category}/providers';
+  static String billProducts(String providerId) =>
+      '/me/bills/providers/${Uri.encodeComponent(providerId)}/products';
+  static const billProductsTemplate =
+      '/me/bills/providers/{providerId}/products';
+
   /// The caller's transfer and bill-payment limits.
   static const transactionLimits = '/me/transaction-limits';
 
