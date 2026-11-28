@@ -161,6 +161,11 @@ final billPaymentProvider =
 /// offers "Try again".
 class BillPaymentNotifier extends CoreSubmissionNotifier<BillPaymentDraft> {
   @override
+  CoreSubmissionOutcome mapResponse(
+    ServiceResponse<CoreTransferAck> response,
+  ) => mapCoreBillSubmission(response);
+
+  @override
   Future<CoreRejection?> precheck(BillPaymentDraft draft) async =>
       switch (await ref.read(freshFlexDebitCheckProvider)()) {
         FlexDebitCheck.allowed => null,

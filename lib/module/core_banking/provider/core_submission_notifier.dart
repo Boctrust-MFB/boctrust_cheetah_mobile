@@ -62,7 +62,7 @@ abstract class CoreSubmissionNotifier<D extends Object>
       } else {
         final response = await send(draft, transactionPin: transactionPin);
         _lastSendBlocked = response.status == ServiceStatus.blocked;
-        outcome = mapCoreSubmission(response);
+        outcome = mapResponse(response);
       }
     } catch (_) {
       outcome = const UnknownSubmission();
@@ -71,6 +71,12 @@ abstract class CoreSubmissionNotifier<D extends Object>
     state = CoreSubmissionState<D>(draft: draft, outcome: outcome);
     onSettled(outcome);
   }
+
+  /// Classifies Core's reply; features with their own status meanings
+  /// override it.
+  CoreSubmissionOutcome mapResponse(
+    ServiceResponse<CoreTransferAck> response,
+  ) => mapCoreSubmission(response);
 
   /// Why [draft] must not be sent at all, or null to send it. Runs before
   /// [send]; nothing has left the device when it returns a reason.

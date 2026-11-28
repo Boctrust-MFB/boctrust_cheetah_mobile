@@ -93,9 +93,10 @@ enum BillAmountType {
 /// The least Core accepts for a bill payment, in kobo (₦50).
 final _minimumBillKobo = BigInt.from(5000);
 
-final _nairaPattern = RegExp(r'^(\d+)(?:\.(\d{1,2}))?$');
+final _nairaPattern = RegExp(r'^(\d+)(?:\.(\d{1,2})0*)?$');
 
-/// Whole kobo for a Naira string with at most two decimals, else null.
+/// Whole kobo for a Naira string with at most two significant decimals
+/// (further decimals must be zeros), else null.
 BigInt? _koboFromNaira(String? naira) {
   final match = naira == null ? null : _nairaPattern.firstMatch(naira.trim());
   if (match == null) return null;
@@ -124,6 +125,15 @@ class BillProduct extends Equatable {
 
   /// Two-decimal Naira: the price for `fixed`, the least for `minimum`.
   final String amountNaira;
+
+  /// The least this product accepts, in Naira: its amount, never under ₦50.
+  /// Compared in kobo.
+  String get leastNaira {
+    final price = _koboFromNaira(amountNaira);
+    return price == null || price < _minimumBillKobo
+        ? _nairaFromKobo(_minimumBillKobo)
+        : _nairaFromKobo(price);
+  }
 
   static List<BillProduct> listFromJson(Object? json) => List.unmodifiable([
     for (final row in coreRows(json, const ['data', 'products', 'items']))

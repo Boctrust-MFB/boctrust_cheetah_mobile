@@ -105,6 +105,7 @@ enum CoreRejection {
   insufficientFunds('Your balance is not enough for this amount.'),
   accountRestricted('Your account is restricted. Please contact support.'),
   accountMissing('This account is not available.'),
+  billUnavailable("This provider or plan isn't available right now."),
   referenceCollision('Something went wrong. You can try again.'),
   wrongPin('That PIN is incorrect. Please try again.'),
   transferRestricted(
@@ -241,6 +242,27 @@ CoreSubmissionOutcome mapCoreTransferSubmission(
           ? response.message!.trim()
           : null,
     ),
+    _ => mapCoreSubmission(response),
+  };
+}
+
+/// Classifies a bill payment reply: a 400 carries Core's own message (the
+/// reason the payment was refused), a 404 means the provider or plan is gone.
+/// Everything else follows [mapCoreSubmission].
+CoreSubmissionOutcome mapCoreBillSubmission(
+  ServiceResponse<CoreTransferAck> response,
+) {
+  if (response.status == ServiceStatus.success) {
+    return mapCoreSubmission(response);
+  }
+  final message = response.message?.trim();
+  return switch (response.statusCode) {
+    400 when !(message ?? '').toLowerCase().contains('insufficient') =>
+      RejectedSubmission(
+        CoreRejection.validation,
+        detail: message?.isNotEmpty ?? false ? message : null,
+      ),
+    404 => const RejectedSubmission(CoreRejection.billUnavailable),
     _ => mapCoreSubmission(response),
   };
 }

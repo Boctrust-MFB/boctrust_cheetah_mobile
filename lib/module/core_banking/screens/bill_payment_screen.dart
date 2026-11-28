@@ -118,6 +118,12 @@ class _BillPaymentFlowState extends ConsumerState<BillPaymentFlow> {
     }
   }
 
+  /// Picks [provider], dropping a customer number that belonged to another.
+  void _selectProvider(BillProvider provider) {
+    if (_provider?.providerId != provider.providerId) _customerId.clear();
+    _provider = provider;
+  }
+
   VoidCallback get _back => switch (_step) {
     _Step.category || _Step.result => widget.onExit,
     _Step.provider =>
@@ -196,7 +202,7 @@ class _BillPaymentFlowState extends ConsumerState<BillPaymentFlow> {
               onDone: widget.onExit,
               onChangeDetails: () {
                 ref.read(billPaymentProvider.notifier).reset();
-                _go(_Step.details);
+                _go(_Step.product);
               },
               acceptedExtra: _saveBeneficiary(),
             ),
@@ -334,7 +340,7 @@ class _BillPaymentFlowState extends ConsumerState<BillPaymentFlow> {
               provider,
               () => _go(_Step.product, () {
                 _category = category;
-                _provider = provider;
+                _selectProvider(provider);
               }),
             ),
         ]),
@@ -375,7 +381,7 @@ class _BillPaymentFlowState extends ConsumerState<BillPaymentFlow> {
             _providerTile(
               category,
               provider,
-              () => _go(_Step.product, () => _provider = provider),
+              () => _go(_Step.product, () => _selectProvider(provider)),
             ),
         ]),
     ];
@@ -409,8 +415,10 @@ class _BillPaymentFlowState extends ConsumerState<BillPaymentFlow> {
                 b.nickname ?? b.maskedNumber,
                 provider.name,
                 () {
-                  _customerId.text = b.number;
-                  _go(_Step.product, () => _provider = provider);
+                  _go(_Step.product, () {
+                    _provider = provider;
+                    _customerId.text = b.number;
+                  });
                 },
               )
             else
@@ -613,9 +621,7 @@ class _BillPaymentFlowState extends ConsumerState<BillPaymentFlow> {
 
   /// The least a `minimum` product accepts: its amount, but never under ₦50.
   static String _leastOf(BillProduct product) {
-    final least = (double.tryParse(product.amountNaira) ?? 0) < 50
-        ? '50.00'
-        : product.amountNaira;
+    final least = product.leastNaira;
     return formatApiAmount(least, currency: 'NGN') ?? least;
   }
 
