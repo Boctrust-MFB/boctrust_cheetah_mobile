@@ -103,8 +103,10 @@ const _withdrawalBankAccountById =
 const _completeUtilityBillUpload =
     '/users/me/kyc/utility-bill/{verificationId}/complete';
 
-// Live in production: catalogue reads plus Core's single PIN-bearing POST.
+// Waits for Core's production deploy of the categories → providers →
+// products flow; production still publishes only the old bill flow.
 const _billPayment = CapabilityRequirement(
+  stagingOnly: true,
   operations: {
     (
       backend: ApiBackend.core,
