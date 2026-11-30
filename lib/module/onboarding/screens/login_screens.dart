@@ -12,13 +12,17 @@ import '../../component/text_fields.dart';
 import '../model/auth_enums.dart';
 import '../model/auth_flow_models.dart';
 import '../model/remembered_biometric_profile.dart';
+import '../model/remembered_login_profile.dart';
 import '../provider/biometric_login_provider.dart';
 import '../provider/login_flow_provider.dart';
+import '../provider/remembered_login_provider.dart';
 import '../provider/test_otp_provider.dart';
 import 'auth_widgets.dart';
 
-/// Password sign-in, or the remembered-account layout when this device has a
-/// biometric enrollment.
+/// Password sign-in, or the remembered-account layout when this device
+/// remembers the last signed-in customer. The layout is driven by the
+/// remembered record; biometric login is offered only when the biometric
+/// enrollment belongs to the same account.
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
 
@@ -44,12 +48,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Widget build(BuildContext context) {
     final state = ref.watch(loginFlowProvider);
     final biometric = ref.watch(biometricLoginProvider);
+    final rememberedState = ref.watch(rememberedLoginProvider);
     return AuthBackScope(
       exitsApp: true,
       builder: (context, _) {
         // Keep one shell while hydrating so the identifier field never
         // flashes before the remembered-account layout.
-        if (biometric.phase == BiometricLoginPhase.hydrating) {
+        if (rememberedState.isHydrating ||
+            biometric.phase == BiometricLoginPhase.hydrating) {
           return AuthPage(
             showVersion: true,
             title: 'Welcome back',
@@ -63,9 +69,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             onButtonPressed: () {},
           );
         }
-        final remembered = biometric.profile;
+        final remembered = rememberedState.profile;
         if (remembered != null) {
-          return _remembered(state, biometric, remembered);
+          final enrolled = biometric.profile;
+          final biometricMatches =
+              enrolled != null &&
+              enrolled.userId == remembered.userId &&
+              enrolled.identifier == remembered.identifier &&
+              biometric.phase != BiometricLoginPhase.unavailable;
+          return _remembered(state, biometric, remembered, biometricMatches);
         }
         return AuthPage(
           showVersion: true,
@@ -135,7 +147,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Widget _remembered(
     NotifierState<LoginFlowData> state,
     BiometricLoginState biometric,
-    RememberedBiometricProfile remembered,
+    RememberedLoginProfile remembered,
+    bool biometricMatches,
   ) {
     final busy = state.isLoading || biometric.isBusy;
     final notifier = ref.read(biometricLoginProvider.notifier);
@@ -150,7 +163,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     return AuthPage(
       showVersion: true,
       title: '${timeBasedGreeting(DateTime.now())}, ${remembered.firstName}',
-      subtitle: 'Log in with your password or $biometricLabel.',
+      subtitle: biometricMatches
+          ? 'Log in with your password or $biometricLabel.'
+          : 'Enter your password to log in.',
       content: Column(
         children: [
           AppPasswordField(
@@ -174,22 +189,24 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               child: const Text('Forgot password?'),
             ),
           ),
-          const SizedBox(height: 4),
-          Semantics(
-            button: true,
-            label: 'Log in with $biometricLabel',
-            excludeSemantics: true,
-            child: OutlinedButton.icon(
-              onPressed: busy
-                  ? null
-                  : () async {
-                      FocusScope.of(context).unfocus();
-                      await notifier.loginWithBiometrics();
-                    },
-              icon: Icon(biometricIcon),
-              label: Text('Log in with $biometricLabel'),
+          if (biometricMatches) ...[
+            const SizedBox(height: 4),
+            Semantics(
+              button: true,
+              label: 'Log in with $biometricLabel',
+              excludeSemantics: true,
+              child: OutlinedButton.icon(
+                onPressed: busy
+                    ? null
+                    : () async {
+                        FocusScope.of(context).unfocus();
+                        await notifier.loginWithBiometrics();
+                      },
+                icon: Icon(biometricIcon),
+                label: Text('Log in with $biometricLabel'),
+              ),
             ),
-          ),
+          ],
           if (biometric.message != null) _BiometricMessage(biometric.message!),
           AuthStateMessage(state),
         ],
@@ -202,27 +219,27 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           ResponseHandler.showInfo('Enter your password.');
           return;
         }
-        await notifier.loginWithPassword(_passwordController.text);
+        if (biometricMatches) {
+          await notifier.loginWithPassword(_passwordController.text);
+        } else {
+          await ref
+              .read(loginFlowProvider.notifier)
+              .login(remembered.identifier, _passwordController.text);
+        }
       },
       footer: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Semantics(
-            button: true,
-            label: 'Not ${remembered.firstName}? Sign in with another account',
-            excludeSemantics: true,
-            child: TextButton(
-              onPressed: () async {
-                notifier.cancelActiveOperation();
-                ref.read(loginFlowProvider.notifier).cancel();
-                _identifierController.clear();
-                _passwordController.clear();
-                await notifier.forgetEnrollment();
-              },
-              child: Text(
-                'Not ${remembered.firstName}? Sign in with another account',
-              ),
-            ),
+          TextButton(
+            onPressed: () async {
+              notifier.cancelActiveOperation();
+              ref.read(loginFlowProvider.notifier).cancel();
+              _identifierController.clear();
+              _passwordController.clear();
+              await ref.read(rememberedLoginProvider.notifier).forget();
+              await notifier.forgetEnrollment();
+            },
+            child: const Text('Switch user'),
           ),
           const SizedBox(height: 4),
           const AuthLegalNotice(),
