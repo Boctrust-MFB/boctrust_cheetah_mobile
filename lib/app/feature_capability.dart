@@ -103,10 +103,9 @@ const _withdrawalBankAccountById =
 const _completeUtilityBillUpload =
     '/users/me/kyc/utility-bill/{verificationId}/complete';
 
-// Waits for Core's production deploy of the categories → providers →
-// products flow; production still publishes only the old bill flow.
+// Core's categories → providers → products bill flow.
 const _billPayment = CapabilityRequirement(
-  stagingOnly: true,
+  stagingOnly: false,
   operations: {
     (
       backend: ApiBackend.core,
