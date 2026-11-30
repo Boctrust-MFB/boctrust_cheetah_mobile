@@ -35,6 +35,7 @@ import '../../onboarding/model/remembered_biometric_profile.dart';
 import '../../onboarding/provider/auth_session_provider.dart';
 import '../../onboarding/provider/biometric_login_provider.dart';
 import '../../onboarding/provider/recovery_providers.dart';
+import '../../onboarding/provider/remembered_login_provider.dart';
 import '../../onboarding/provider/security_action_providers.dart';
 import '../../onboarding/provider/test_otp_provider.dart';
 import '../../onboarding/screens/auth_widgets.dart';

@@ -7,7 +7,9 @@ import '../../../app/services.dart';
 import '../../account/provider/user_providers.dart';
 import '../../home/provider/home_provider.dart';
 import '../model/auth_flow_models.dart';
+import 'auth_session_provider.dart';
 import 'fcm_token_provider.dart';
+import 'remembered_login_provider.dart';
 
 final postLoginBootstrapProvider =
     NotifierProvider<
@@ -27,6 +29,9 @@ class PostLoginBootstrapNotifier
         stage: PostLoginBootstrapStage.loadingProfile,
       ),
     );
+    // The session the profile is requested for; a later one must not be
+    // remembered with this profile.
+    final session = ref.read(authSessionProvider);
     final profileState = await ref.read(userProfileProvider.notifier).load();
     final profile = profileState.data;
     if (!profileState.isDone || profile == null) {
@@ -59,6 +64,13 @@ class PostLoginBootstrapNotifier
     unawaited(ref.read(userTierProvider.notifier).load());
     unawaited(ref.read(userHomeProvider.notifier).load());
     unawaited(ref.read(fcmTokenProvider.notifier).registerAfterBootstrap());
+    if (session != null && session.userId == profile.userId) {
+      unawaited(
+        ref
+            .read(rememberedLoginProvider.notifier)
+            .saveForSession(session, profile),
+      );
+    }
     return profile.isCreatedPin
         ? AuthDestination.home
         : AuthDestination.createFirstPin;
