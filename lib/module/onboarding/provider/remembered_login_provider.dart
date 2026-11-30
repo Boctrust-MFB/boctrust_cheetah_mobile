@@ -88,21 +88,30 @@ class RememberedLoginNotifier extends Notifier<RememberedLoginState> {
     int generation,
     int revision,
   ) async {
+    if (await storage.isMigrated()) return null;
     final BiometricEnrollment? enrollment;
     try {
       enrollment = await ref
           .read(biometricLoginStorageProvider)
           .loadValidEnrollment();
     } catch (_) {
+      await storage.markMigrated();
       return null;
     }
-    if (enrollment == null) return null;
+    if (enrollment == null) {
+      await storage.markMigrated();
+      return null;
+    }
     final copy = RememberedLoginProfile.fromBiometric(enrollment.profile);
-    if (!copy.isValid) return null;
+    if (!copy.isValid) {
+      await storage.markMigrated();
+      return null;
+    }
     await _enqueue(() async {
       if (generation != _generation || revision != _revision) return;
       await storage.save(copy);
     });
+    await storage.markMigrated();
     return copy;
   }
 

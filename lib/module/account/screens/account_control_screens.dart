@@ -504,8 +504,8 @@ extension _AccountControlScreens on _AccountPageState {
     // deletion notifier is still a stub, so this is its only success path.
     final approval = ref.read(biometricApprovalProvider.notifier);
     final remembered = ref.read(rememberedLoginProvider.notifier);
-    await ref.read(biometricLoginProvider.notifier).forgetEnrollment();
     await remembered.forget();
+    await ref.read(biometricLoginProvider.notifier).forgetEnrollment();
     await approval.wipe();
     if (!mounted) return;
     await ref.read(logoutProvider.notifier).logout();

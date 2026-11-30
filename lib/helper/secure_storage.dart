@@ -201,6 +201,22 @@ class SecureStorage {
     iOptions: _deviceOnlyAppleOptions,
   );
 
+  /// Set once the one-time copy from a biometric enrollment has been settled.
+  /// Deliberately survives a forget so a cleared account is not resurrected.
+  String get rememberedLoginMigratedKey =>
+      '$_prefix.remembered_login.v1.migrated';
+
+  Future<String?> readRememberedLoginMigrated() => _storage.read(
+    key: rememberedLoginMigratedKey,
+    iOptions: _deviceOnlyAppleOptions,
+  );
+
+  Future<void> writeRememberedLoginMigrated() => _storage.write(
+    key: rememberedLoginMigratedKey,
+    value: '1',
+    iOptions: _deviceOnlyAppleOptions,
+  );
+
   String _savingsRemindersKey(String userId) =>
       '$_prefix.savings_reminders.$userId';
 

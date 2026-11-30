@@ -37,6 +37,24 @@ class RememberedLoginStorage {
       throw ArgumentError('The login profile is not valid.');
     }
     await _storage.writeRememberedLogin(jsonEncode(profile.toJson()));
+    await markMigrated();
+  }
+
+  /// True when the one-time biometric copy is settled. A read error counts as
+  /// settled, so a failure never copies an enrollment (fail closed).
+  Future<bool> isMigrated() async {
+    try {
+      return await _storage.readRememberedLoginMigrated() != null;
+    } catch (_) {
+      return true;
+    }
+  }
+
+  /// Records that the one-time biometric copy is settled. Never throws.
+  Future<void> markMigrated() async {
+    try {
+      await _storage.writeRememberedLoginMigrated();
+    } catch (_) {}
   }
 
   Future<void> clear() => _storage.deleteRememberedLogin();
