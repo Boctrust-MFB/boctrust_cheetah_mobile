@@ -115,8 +115,9 @@ class SecureStorage {
   Future<void> writeDeviceToken(String token) =>
       _storage.write(key: deviceTokenKey, value: token);
 
-  // Biometric enrollment never syncs to iCloud or migrates to another device.
-  static const _biometricAppleOptions = IOSOptions(
+  // Device-bound records (biometric enrollment, remembered login) never sync
+  // to iCloud or migrate to another device.
+  static const _deviceOnlyAppleOptions = IOSOptions(
     accessibility: KeychainAccessibility.unlocked_this_device,
   );
 
@@ -124,20 +125,22 @@ class SecureStorage {
       '$_prefix.biometric.v1.${key.name}';
 
   Future<String?> readBiometricValue(BiometricStorageKey key) =>
-      _storage.read(key: biometricKey(key), iOptions: _biometricAppleOptions);
+      _storage.read(key: biometricKey(key), iOptions: _deviceOnlyAppleOptions);
 
   Future<bool> hasBiometricValue(BiometricStorageKey key) => _storage
-      .containsKey(key: biometricKey(key), iOptions: _biometricAppleOptions);
+      .containsKey(key: biometricKey(key), iOptions: _deviceOnlyAppleOptions);
 
   Future<void> writeBiometricValue(BiometricStorageKey key, String value) =>
       _storage.write(
         key: biometricKey(key),
         value: value,
-        iOptions: _biometricAppleOptions,
+        iOptions: _deviceOnlyAppleOptions,
       );
 
-  Future<void> deleteBiometricValue(BiometricStorageKey key) =>
-      _storage.delete(key: biometricKey(key), iOptions: _biometricAppleOptions);
+  Future<void> deleteBiometricValue(BiometricStorageKey key) => _storage.delete(
+    key: biometricKey(key),
+    iOptions: _deviceOnlyAppleOptions,
+  );
 
   String biometricTransferKey(BiometricTransferStorageKey key) =>
       '$_prefix.biometric_transfer.v1.${key.name}';
@@ -145,13 +148,13 @@ class SecureStorage {
   Future<String?> readBiometricTransferValue(BiometricTransferStorageKey key) =>
       _storage.read(
         key: biometricTransferKey(key),
-        iOptions: _biometricAppleOptions,
+        iOptions: _deviceOnlyAppleOptions,
       );
 
   Future<bool> hasBiometricTransferValue(BiometricTransferStorageKey key) =>
       _storage.containsKey(
         key: biometricTransferKey(key),
-        iOptions: _biometricAppleOptions,
+        iOptions: _deviceOnlyAppleOptions,
       );
 
   Future<void> writeBiometricTransferValue(
@@ -160,26 +163,42 @@ class SecureStorage {
   ) => _storage.write(
     key: biometricTransferKey(key),
     value: value,
-    iOptions: _biometricAppleOptions,
+    iOptions: _deviceOnlyAppleOptions,
   );
 
   Future<void> deleteBiometricTransferValue(BiometricTransferStorageKey key) =>
       _storage.delete(
         key: biometricTransferKey(key),
-        iOptions: _biometricAppleOptions,
+        iOptions: _deviceOnlyAppleOptions,
       );
 
-  // Shares the enrollment's accessibility so it never outlives or travels
-  // further than the enrollment it vouches for.
+  // Shares the device-only accessibility so it never travels further than the
+  // records it relates to.
   String get lastOpenKey => '$_prefix.app_open.v1.last_open';
 
   Future<String?> readLastOpen() =>
-      _storage.read(key: lastOpenKey, iOptions: _biometricAppleOptions);
+      _storage.read(key: lastOpenKey, iOptions: _deviceOnlyAppleOptions);
 
   Future<void> writeLastOpen(String value) => _storage.write(
     key: lastOpenKey,
     value: value,
-    iOptions: _biometricAppleOptions,
+    iOptions: _deviceOnlyAppleOptions,
+  );
+
+  String get rememberedLoginKey => '$_prefix.remembered_login.v1.profile';
+
+  Future<String?> readRememberedLogin() =>
+      _storage.read(key: rememberedLoginKey, iOptions: _deviceOnlyAppleOptions);
+
+  Future<void> writeRememberedLogin(String value) => _storage.write(
+    key: rememberedLoginKey,
+    value: value,
+    iOptions: _deviceOnlyAppleOptions,
+  );
+
+  Future<void> deleteRememberedLogin() => _storage.delete(
+    key: rememberedLoginKey,
+    iOptions: _deviceOnlyAppleOptions,
   );
 
   String _savingsRemindersKey(String userId) =>
