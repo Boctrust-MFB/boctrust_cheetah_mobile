@@ -509,15 +509,12 @@ class _BillPaymentFlowState extends ConsumerState<BillPaymentFlow> {
     ];
   }
 
-  static String _priceOf(BillProduct product) {
-    final price =
-        formatApiAmount(product.amountNaira, currency: 'NGN') ??
-        product.amountNaira;
-    return switch (product.amountType) {
-      BillAmountType.fixed => price,
-      BillAmountType.minimum => 'From $price',
-    };
-  }
+  static String _priceOf(BillProduct product) => switch (product.amountType) {
+    BillAmountType.fixed =>
+      formatApiAmount(product.amountNaira, currency: 'NGN') ??
+          product.amountNaira,
+    BillAmountType.minimum => 'From ${_leastOf(product)}',
+  };
 
   List<Widget> _details() {
     final (category, provider, product) = (_category, _provider, _product);
@@ -607,7 +604,8 @@ class _BillPaymentFlowState extends ConsumerState<BillPaymentFlow> {
         FieldError(
           entered
               ? 'Enter at least ${_leastOf(product)}'
-              : "This plan can't be paid below ₦50.00",
+              : "This plan can't be paid below "
+                    '${formatApiAmount(minimumBillNaira, currency: 'NGN') ?? minimumBillNaira}',
         ),
       const SizedBox(height: BocSpace.lg),
       PrimaryButton(
@@ -619,7 +617,7 @@ class _BillPaymentFlowState extends ConsumerState<BillPaymentFlow> {
     ];
   }
 
-  /// The least a `minimum` product accepts: its amount, but never under ₦50.
+  /// The least a `minimum` product accepts: its amount, but never under ₦100.
   static String _leastOf(BillProduct product) {
     final least = product.leastNaira;
     return formatApiAmount(least, currency: 'NGN') ?? least;

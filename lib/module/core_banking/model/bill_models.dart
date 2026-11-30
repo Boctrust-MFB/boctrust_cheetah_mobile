@@ -90,8 +90,12 @@ enum BillAmountType {
       values.where((t) => t.name == value).firstOrNull;
 }
 
-/// The least Core accepts for a bill payment, in kobo (₦50).
-final _minimumBillKobo = BigInt.from(5000);
+/// The least any bill payment may be, in kobo (₦100), whatever a product's
+/// own minimum says.
+final _minimumBillKobo = BigInt.from(10000);
+
+/// [_minimumBillKobo] as two-decimal Naira, for messages.
+final minimumBillNaira = _nairaFromKobo(_minimumBillKobo);
 
 final _nairaPattern = RegExp(r'^(\d+)(?:\.(\d{1,2})0*)?$');
 
@@ -126,7 +130,7 @@ class BillProduct extends Equatable {
   /// Two-decimal Naira: the price for `fixed`, the least for `minimum`.
   final String amountNaira;
 
-  /// The least this product accepts, in Naira: its amount, never under ₦50.
+  /// The least this product accepts, in Naira: its amount, never under ₦100.
   /// Compared in kobo.
   String get leastNaira {
     final price = _koboFromNaira(amountNaira);
@@ -182,7 +186,8 @@ class BillPaymentDraft extends Equatable {
   final String? amountNaira;
 
   /// The draft for [product], or null when a `minimum` amount is below the
-  /// product's amount or ₦50. A `fixed` product always sends its own price.
+  /// product's amount or ₦100. A `fixed` product always sends its own price,
+  /// and is refused when that price is under ₦100.
   static BillPaymentDraft? forProduct(
     BillProvider provider,
     BillProduct product, {
