@@ -162,7 +162,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     };
     return AuthPage(
       showVersion: true,
-      title: '${timeBasedGreeting(DateTime.now())}, ${remembered.firstName}',
+      title: '${timeBasedGreeting(DateTime.now())} ${remembered.firstName}',
       subtitle: biometricMatches
           ? 'Log in with your password or $biometricLabel.'
           : 'Enter your password to log in.',
