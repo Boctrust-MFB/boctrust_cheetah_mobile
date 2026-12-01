@@ -1,8 +1,13 @@
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 import 'package:intl/intl.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../../app/support_contacts.dart';
 import '../../../app/theme.dart';
@@ -30,11 +35,55 @@ class CoreReceiptScreen extends ConsumerStatefulWidget {
 class _CoreReceiptScreenState extends FlowPageState<CoreReceiptScreen> {
   final _boundary = GlobalKey();
   late final DateTime _generatedAt;
+  bool _sharing = false;
 
   @override
   void initState() {
     super.initState();
     _generatedAt = DateTime.now();
+  }
+
+  Future<Uint8List> _capture() async {
+    final boundary =
+        _boundary.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+    final image = await boundary.toImage(pixelRatio: 3);
+    final size = Size(image.width.toDouble(), image.height.toDouble());
+    final recorder = ui.PictureRecorder();
+    Canvas(recorder)
+      ..drawRect(Offset.zero & size, Paint()..color = Colors.white)
+      ..drawImage(image, Offset.zero, Paint());
+    final flattened = await recorder.endRecording().toImage(
+      image.width,
+      image.height,
+    );
+    final data = await flattened.toByteData(format: ui.ImageByteFormat.png);
+    return data!.buffer.asUint8List();
+  }
+
+  Future<void> _share(BuildContext buttonContext) async {
+    if (_sharing) return;
+    final box = buttonContext.findRenderObject()! as RenderBox;
+    final origin = box.localToGlobal(Offset.zero) & box.size;
+    setState(() => _sharing = true);
+    try {
+      final bytes = await _capture();
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [
+            XFile.fromData(
+              bytes,
+              mimeType: 'image/png',
+              name: 'cheetah-receipt.png',
+            ),
+          ],
+          sharePositionOrigin: origin,
+        ),
+      );
+    } catch (_) {
+      showErrorMessage("Couldn't share the receipt. Try again.");
+    } finally {
+      if (mounted) setState(() => _sharing = false);
+    }
   }
 
   @override
@@ -64,10 +113,13 @@ class _CoreReceiptScreenState extends FlowPageState<CoreReceiptScreen> {
               ),
             ),
             const SizedBox(height: BocSpace.lg),
-            const PrimaryButton(
-              label: 'Share',
-              icon: IconsaxPlusLinear.export_1,
-              onPressed: null,
+            Builder(
+              builder: (buttonContext) => PrimaryButton(
+                label: 'Share',
+                icon: IconsaxPlusLinear.export_1,
+                isLoading: _sharing,
+                onPressed: () => _share(buttonContext),
+              ),
             ),
           ],
         ),
