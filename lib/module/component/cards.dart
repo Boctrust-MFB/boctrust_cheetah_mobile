@@ -456,6 +456,8 @@ class BocTierBadge extends StatelessWidget {
                 textScaler: TextScaler.noScaling,
                 style: TextStyle(
                   fontFamily: kFigureFontFamily,
+                  fontFamilyFallback: kFigureFontFallback,
+                  fontFeatures: kFigureFeatures,
                   fontSize: size * 0.5,
                   fontWeight: FontWeight.w600,
                   color: BocColors.blue,

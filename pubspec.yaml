@@ -81,15 +81,15 @@ flutter:
           weight: 400
         - asset: assets/font/PlusJakartaSans-Medium.ttf
           weight: 500
-    - family: FHOscar
+    - family: IBMPlexSans
       fonts:
-        - asset: assets/font/FHOscarTest-Bold.otf
+        - asset: assets/font/IBMPlexSans-Bold.ttf
           weight: 700
-        - asset: assets/font/FHOscarTest-SemiBold.otf
+        - asset: assets/font/IBMPlexSans-SemiBold.ttf
           weight: 600
-        - asset: assets/font/FHOscarTest-Medium.otf
+        - asset: assets/font/IBMPlexSans-Medium.ttf
           weight: 500
-        - asset: assets/font/FHOscarTest-Regular.otf
+        - asset: assets/font/IBMPlexSans-Regular.ttf
           weight: 400
     - family: BocIcons
       fonts:

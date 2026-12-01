@@ -347,7 +347,7 @@ class MoneyAwareText extends StatelessWidget {
   );
 }
 
-/// A preformatted naira amount in FH Oscar, with the kobo after the last
+/// A preformatted naira amount in the figure font, with kobo after the last
 /// decimal point at 60% size. Hidden amounts keep a masked, fixed shape.
 class BocMoneyText extends StatelessWidget {
   const BocMoneyText(
@@ -361,7 +361,7 @@ class BocMoneyText extends StatelessWidget {
   final String value;
   final bool hidden;
 
-  /// Defaults to `displayMedium` (28px FH Oscar).
+  /// Defaults to `displayMedium` (28px IBM Plex Sans).
   final TextStyle? style;
   final String semanticsLabel;
 

@@ -47,8 +47,8 @@ class AppTextField extends StatelessWidget {
     final valueStyle = Theme.of(
       context,
     ).textTheme.bodyLarge?.copyWith(color: context.bocColors.textPrimary);
-    // The ₦ falls back to the text font, whose line metrics differ from FH
-    // Oscar's, so the prefix and the digits would centre on different
+    // Currency glyphs may fall back to the text font, whose metrics differ
+    // from the figure font, so the prefix and digits could sit on different
     // baselines. One forced strut gives both the same line box.
     final moneyStrut = money
         ? StrutStyle(

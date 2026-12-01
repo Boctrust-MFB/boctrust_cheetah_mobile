@@ -27,11 +27,11 @@ SystemUiOverlayStyle kOverlayDark({Color? statusColor, Color? navColor}) =>
       systemNavigationBarContrastEnforced: true,
     );
 
-/// FH Oscar with fixed-width digits, so amounts line up and do not shift
-/// width as they change. Use for figures only; labels stay in [kFontFamily].
-const kFigureFeatures = [FontFeature.tabularFigures()];
+/// IBM Plex Sans with dotted zeros and fixed-width digits, so amounts line up
+/// without shifting as they change. Labels stay in [kFontFamily].
+const kFigureFeatures = [FontFeature('ss04'), FontFeature.tabularFigures()];
 
-/// FH Oscar has no naira sign (₦); glyphs it lacks come from the text font.
+/// Keep the app text font as fallback for any missing currency glyphs.
 const kFigureFontFallback = [kFontFamily];
 
 extension BocFigureTextStyle on TextStyle {
@@ -268,7 +268,7 @@ class CheetahTheme {
     );
   }
 
-  /// Plus Jakarta Sans for text; the display styles are FH Oscar figures.
+  /// Plus Jakarta Sans for text; display styles use IBM Plex Sans figures.
   static TextTheme _textTheme(BocSemanticColors c) {
     TextStyle figure(double size, double height) => TextStyle(
       fontFamily: kFigureFontFamily,

@@ -1,4 +1,6 @@
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -15,6 +17,11 @@ import 'module/app_flow/app_ui.dart' show BocBrandMark;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  LicenseRegistry.addLicense(() async* {
+    yield LicenseEntryWithLineBreaks([
+      'IBM Plex Sans',
+    ], await rootBundle.loadString('assets/font/IBMPlexSans-LICENSE.txt'));
+  });
   // Never awaited: the Shorebird patch check must not delay startup.
   shorebirdPatchService.startEarly();
   final earlyErrors = EarlyErrorBuffer()..install();
