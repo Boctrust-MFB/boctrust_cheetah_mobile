@@ -474,7 +474,9 @@ class _BocStatusMarkState extends State<BocStatusMark>
               size: size,
               color: color,
               container: container,
-              ripple: BocColors.gold,
+              ripple: widget.kind == BocStatusKind.pending
+                  ? color
+                  : BocColors.gold,
             ),
           ),
         ),
@@ -549,7 +551,7 @@ class _StatusMarkPainter extends CustomPainter {
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round
       ..strokeWidth = size * 0.07
-      ..color = Colors.white;
+      ..color = container;
     final r = radius * 0.3;
 
     switch (kind) {

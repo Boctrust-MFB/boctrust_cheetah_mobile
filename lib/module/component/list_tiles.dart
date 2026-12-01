@@ -76,7 +76,7 @@ class TransactionTile extends StatelessWidget {
       ),
       TransactionDirection.debit => (
         IconsaxPlusLinear.arrow_up,
-        colors.error,
+        colors.errorText,
         colors.errorContainer,
         '−',
         colors.textPrimary,

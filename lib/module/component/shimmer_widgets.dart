@@ -81,8 +81,8 @@ class _AppShimmerBlockState extends State<AppShimmerBlock>
   }
 }
 
-/// Placeholder rows for a list that is still loading. The parent label is the
-/// only thing a screen reader announces.
+/// Placeholder rows for a list that is still loading. [label] is the only thing a
+/// screen reader announces.
 class ListRowsSkeleton extends StatelessWidget {
   const ListRowsSkeleton({required this.label, this.rows = 3, super.key});
 

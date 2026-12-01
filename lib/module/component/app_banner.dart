@@ -18,7 +18,11 @@ void _removeBanner() {
   _timer = null;
   final entry = _entry;
   _entry = null;
-  if (entry != null && entry.mounted) entry.remove();
+  if (entry == null) return;
+  if (entry.mounted) {
+    entry.remove();
+    entry.dispose();
+  }
 }
 
 /// Shows [message] as a themed banner above every route, replacing any banner
@@ -53,7 +57,14 @@ void showAppBanner(String message, {required AppBannerTone tone}) {
   overlay.insert(entry);
 
   final view = View.of(overlay.context);
-  SemanticsService.sendAnnouncement(view, text, TextDirection.ltr);
+  SemanticsService.sendAnnouncement(
+    view,
+    text,
+    Directionality.of(overlay.context),
+    assertiveness: tone == AppBannerTone.error
+        ? Assertiveness.assertive
+        : Assertiveness.polite,
+  );
 
   _timer = Timer(
     tone == AppBannerTone.error
@@ -151,29 +162,31 @@ class _AppBannerState extends State<_AppBanner>
                   borderRadius: BorderRadius.circular(BocRadius.md),
                   side: BorderSide(color: colors.border),
                 ),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(BocRadius.md),
-                  onTap: widget.onDismiss,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: BocSpace.md,
-                      vertical: BocSpace.sm,
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(icon, color: foreground, size: 20),
-                        const SizedBox(width: BocSpace.sm),
-                        Expanded(
-                          child: Text(
-                            widget.message,
-                            maxLines: 3,
-                            overflow: TextOverflow.ellipsis,
-                            style: Theme.of(
-                              context,
-                            ).textTheme.bodyMedium?.copyWith(color: foreground),
+                child: Semantics(
+                  onTapHint: 'Dismiss',
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(BocRadius.md),
+                    onTap: widget.onDismiss,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: BocSpace.md,
+                        vertical: BocSpace.sm,
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(icon, color: foreground, size: 20),
+                          const SizedBox(width: BocSpace.sm),
+                          Expanded(
+                            child: Text(
+                              widget.message,
+                              maxLines: 3,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.bodyMedium
+                                  ?.copyWith(color: foreground),
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),
