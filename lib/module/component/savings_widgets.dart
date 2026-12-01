@@ -738,7 +738,6 @@ class BocProgressArc extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.bocColors;
     final theme = Theme.of(context);
     final value = progress.clamp(0.0, 1.0);
     final percent = (value * 100).round();
@@ -752,7 +751,7 @@ class BocProgressArc extends StatelessWidget {
             child: CustomPaint(
               painter: _ArcPainter(
                 progress: value,
-                track: colors.successContainer,
+                track: color.withValues(alpha: 0.18),
                 fill: color,
               ),
               child: Align(

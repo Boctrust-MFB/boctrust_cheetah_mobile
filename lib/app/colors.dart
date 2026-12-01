@@ -133,8 +133,8 @@ class BocSemanticColors extends ThemeExtension<BocSemanticColors> {
     smartSaveContainer: Color(0xFFE6EDF6),
     fixedAccent: Color(0xFF6E5A96),
     fixedContainer: Color(0xFFEFEAF5),
-    padiAccent: Color(0xFF30BE83),
-    padiContainer: Color(0xFFEAFBEF),
+    padiAccent: Color(0xFF1F8F8A),
+    padiContainer: Color(0xFFE2F3F2),
   );
 
   static const dark = BocSemanticColors(
@@ -174,8 +174,8 @@ class BocSemanticColors extends ThemeExtension<BocSemanticColors> {
     smartSaveContainer: Color(0xFF1D3348),
     fixedAccent: Color(0xFFB9A8DC),
     fixedContainer: Color(0xFF2A2440),
-    padiAccent: Color(0xFF4FD39D),
-    padiContainer: Color(0xFF123424),
+    padiAccent: Color(0xFF5CC9C3),
+    padiContainer: Color(0xFF10302F),
   );
 
   /// Raises faint text to [textSecondary] and darkens hairlines for the High
