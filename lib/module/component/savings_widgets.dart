@@ -310,6 +310,7 @@ class BankProductCard extends StatelessWidget {
     required this.container,
     required this.onTap,
     this.description,
+    this.descriptionLoading = false,
     this.statusTag,
     this.facts = const [],
     super.key,
@@ -317,6 +318,7 @@ class BankProductCard extends StatelessWidget {
 
   final String title;
   final String? description;
+  final bool descriptionLoading;
   final IconData icon;
   final Color accent;
   final Color container;
@@ -385,6 +387,17 @@ class BankProductCard extends StatelessWidget {
                             maxLines: 3,
                             overflow: TextOverflow.ellipsis,
                             style: theme.textTheme.bodySmall,
+                          ),
+                        ] else if (descriptionLoading) ...[
+                          const SizedBox(height: BocSpace.xxs),
+                          Semantics(
+                            label: 'Loading product details',
+                            child: AppShimmerBlock(
+                              width: double.infinity,
+                              height:
+                                  (theme.textTheme.bodySmall?.fontSize ?? 12) *
+                                  (theme.textTheme.bodySmall?.height ?? 1.4),
+                            ),
                           ),
                         ],
                       ],

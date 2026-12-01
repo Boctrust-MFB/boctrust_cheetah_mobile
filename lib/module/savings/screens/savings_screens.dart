@@ -31,6 +31,7 @@ import '../provider/flex_interest_provider.dart';
 import '../provider/savings_plan_action_provider.dart';
 import '../model/savings_reminder.dart';
 import '../provider/savings_plan_provider.dart';
+import '../service/product_description_cache.dart';
 import '../service/savings_reminder_service.dart';
 
 import 'savings_plan_top_up_sheet.dart';
@@ -423,6 +424,7 @@ extension SavingsScreens on FlowPageState {
   Widget _saveHubScreen() {
     final accountsState = _watchCoreAccounts();
     final productsState = _watchCoreProducts();
+    final cachedDescriptions = ref.watch(productDescriptionCacheProvider);
     final homeState = _watchUserHome();
     final accounts = accountsState.data;
     final flex = resolveFlexBalance(
@@ -566,7 +568,7 @@ extension SavingsScreens on FlowPageState {
               ],
               for (final (index, product) in otherProducts.indexed) ...[
                 if (index > 0) const SizedBox(height: BocSpace.sm),
-                _bankProductCard(product),
+                _bankProductCard(product, productsState, cachedDescriptions),
               ],
             ],
             const SizedBox(height: BocSpace.lg),
@@ -591,7 +593,11 @@ extension SavingsScreens on FlowPageState {
     return null;
   }
 
-  Widget _bankProductCard(CoreBankProduct product) {
+  Widget _bankProductCard(
+    CoreBankProduct product,
+    NotifierState<List<CoreBankProduct>> productsState,
+    Map<String, String> cachedDescriptions,
+  ) {
     final colors = context.bocColors;
     final type = product.code == kFlexProductCode
         ? SavingsProductType.flex
@@ -599,7 +605,9 @@ extension SavingsScreens on FlowPageState {
               _planTypeFor(product);
     return BankProductCard(
       title: product.name,
-      description: product.description,
+      description: product.description ?? cachedDescriptions[product.code],
+      descriptionLoading:
+          productsState.isLoading || productsState.status == ServiceStatus.idle,
       statusTag: type == SavingsProductType.padi ? 'Coming soon' : null,
       icon: switch (type) {
         SavingsProductType.smartSave => IconsaxPlusLinear.flag,
