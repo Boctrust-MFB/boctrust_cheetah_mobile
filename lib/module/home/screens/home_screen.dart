@@ -522,7 +522,11 @@ extension HomeScreenParts on FlowPageState {
                         endIndent: BocSpace.md,
                         color: colors.border,
                       ),
-                    _HomeTransactionRow(row: row, hidden: hidden),
+                    _HomeTransactionRow(
+                      row: row,
+                      hidden: hidden,
+                      accountNumber: accountNumber,
+                    ),
                   ],
                 ],
               ),
@@ -914,10 +918,15 @@ class _HomeTransactionsEmpty extends StatelessWidget {
 }
 
 class _HomeTransactionRow extends StatelessWidget {
-  const _HomeTransactionRow({required this.row, required this.hidden});
+  const _HomeTransactionRow({
+    required this.row,
+    required this.hidden,
+    this.accountNumber,
+  });
 
   final CoreAccountTransaction row;
   final bool hidden;
+  final String? accountNumber;
 
   @override
   Widget build(BuildContext context) {
@@ -937,8 +946,12 @@ class _HomeTransactionRow extends StatelessWidget {
       child: Semantics(
         button: true,
         child: InkWell(
-          onTap: () =>
-              showCoreTransactionDetailSheet(context, row, hidden: hidden),
+          onTap: () => showCoreTransactionDetailSheet(
+            context,
+            row,
+            hidden: hidden,
+            accountNumber: accountNumber,
+          ),
           child: Padding(
             padding: const EdgeInsets.symmetric(
               horizontal: BocSpace.md,

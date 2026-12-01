@@ -22,6 +22,26 @@ bool hasReceipt(CoreAccountTransaction row) =>
 
 final _dateFormat = DateFormat('d MMM yyyy, h:mm a');
 
+/// Local time with its zone, e.g. "30 Nov 2026, 10:41 AM WAT".
+String _zoned(DateTime time) {
+  final local = time.toLocal();
+  return '${_dateFormat.format(local)} ${local.timeZoneName}';
+}
+
+/// What kind of money movement this was, as far as Core's narration says.
+String _typeLabel(CoreAccountTransaction row) {
+  if (row.type == CoreTransactionType.credit) return 'Money received';
+  final narration = row.narration?.toLowerCase() ?? '';
+  bool has(List<String> words) => words.any(narration.contains);
+  if (has(['airtime', 'top-up', 'topup', 'recharge'])) return 'Airtime';
+  if (has(['data bundle', 'data plan', 'data subscription'])) return 'Data';
+  if (has(['bill', 'electricity', 'cable', 'dstv', 'gotv'])) {
+    return 'Bill payment';
+  }
+  if (has(['transfer', 'trf'])) return 'Transfer';
+  return 'Money sent';
+}
+
 class CoreReceiptScreen extends ConsumerStatefulWidget {
   const CoreReceiptScreen({required this.row, this.accountNumber, super.key});
 
@@ -150,8 +170,19 @@ class CoreReceiptDocument extends StatelessWidget {
   Widget _document(BuildContext context) {
     final colors = context.bocColors;
     final text = Theme.of(context).textTheme;
-    final credit = row.type == CoreTransactionType.credit;
     final date = row.date;
+    final largeText = MediaQuery.textScalerOf(context).scale(1) > 1.3;
+    final amount = FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerLeft,
+      child: Text(
+        formatApiAmount(row.amount, currency: 'NGN') ?? row.amount,
+        style: text.displayMedium?.copyWith(
+          fontSize: 44,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
     return Material(
       color: colors.surface,
       clipBehavior: Clip.antiAlias,
@@ -162,7 +193,7 @@ class CoreReceiptDocument extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const _ReceiptHeader(),
+          _ReceiptHeader(date: date),
           Stack(
             children: [
               Positioned.fill(
@@ -188,22 +219,21 @@ class CoreReceiptDocument extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: BocSpace.xs),
-                    Wrap(
-                      spacing: BocSpace.md,
-                      runSpacing: BocSpace.sm,
-                      alignment: WrapAlignment.spaceBetween,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        Text(
-                          formatApiAmount(row.amount, currency: 'NGN') ??
-                              row.amount,
-                          style: text.displayMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const _SuccessBadge(),
-                      ],
-                    ),
+                    if (largeText) ...[
+                      amount,
+                      const SizedBox(height: BocSpace.sm),
+                      const Align(
+                        alignment: Alignment.centerLeft,
+                        child: _SuccessBadge(),
+                      ),
+                    ] else
+                      Row(
+                        children: [
+                          Expanded(child: amount),
+                          const SizedBox(width: BocSpace.md),
+                          const _SuccessBadge(),
+                        ],
+                      ),
                     const SizedBox(height: BocSpace.xs),
                     Wrap(
                       spacing: BocSpace.md,
@@ -211,14 +241,14 @@ class CoreReceiptDocument extends StatelessWidget {
                       alignment: WrapAlignment.spaceBetween,
                       children: [
                         Text(
-                          credit ? 'Money received' : 'Money sent',
+                          _typeLabel(row),
                           style: text.bodyMedium?.copyWith(
                             color: colors.textTertiary,
                           ),
                         ),
                         if (date != null)
                           Text(
-                            _dateFormat.format(date.toLocal()),
+                            _zoned(date),
                             style: text.bodyMedium
                                 ?.copyWith(color: colors.textTertiary)
                                 .figures,
@@ -274,7 +304,7 @@ class CoreReceiptDocument extends StatelessWidget {
                   children: [
                     const _GeneratedBy(),
                     Text(
-                      'Generated ${_dateFormat.format(generatedAt)}',
+                      'Generated ${_zoned(generatedAt)}',
                       style: text.bodySmall?.figures,
                     ),
                   ],
@@ -308,7 +338,9 @@ Widget _bar(double width, double height, Color color) => Container(
 );
 
 class _ReceiptHeader extends StatelessWidget {
-  const _ReceiptHeader();
+  const _ReceiptHeader({required this.date});
+
+  final DateTime? date;
 
   @override
   Widget build(BuildContext context) {
@@ -332,21 +364,56 @@ class _ReceiptHeader extends StatelessWidget {
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const BocBrandMark(size: 40),
+                const BocBrandMark(size: 36),
                 const SizedBox(width: BocSpace.sm),
-                CheetahBrandWords(
-                  markSize: 58,
-                  color: colors.onNavy,
-                  bylineOpacity: 0.86,
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Cheetah',
+                      style: text.titleLarge?.copyWith(
+                        color: colors.onNavy,
+                        fontWeight: FontWeight.w800,
+                        height: 1.1,
+                      ),
+                    ),
+                    Text(
+                      'by BocTrust',
+                      style: text.bodySmall?.copyWith(
+                        color: colors.onNavy.withValues(alpha: 0.86),
+                        height: 1.2,
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
-            Text(
-              'Transaction receipt',
-              style: text.titleSmall?.copyWith(
-                color: colors.onNavy,
-                fontWeight: FontWeight.w700,
-              ),
+            Column(
+              crossAxisAlignment:
+                  MediaQuery.textScalerOf(context).scale(1) > 1.3
+                  ? CrossAxisAlignment.start
+                  : CrossAxisAlignment.end,
+              children: [
+                Text(
+                  'Transaction receipt',
+                  style: text.titleSmall?.copyWith(
+                    color: colors.onNavy,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                if (date case final date?)
+                  Text(
+                    DateFormat(
+                      'dd MMMM yyyy',
+                    ).format(date.toLocal()).toUpperCase(),
+                    style: text.bodySmall
+                        ?.copyWith(
+                          color: colors.onNavy.withValues(alpha: 0.8),
+                          letterSpacing: 0.8,
+                        )
+                        .figures,
+                  ),
+              ],
             ),
           ],
         ),
@@ -431,57 +498,48 @@ class _DetailRow extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final valueStyle = text.titleMedium?.copyWith(color: colors.textPrimary);
     final style = figures ? valueStyle?.figures : valueStyle;
-    final stackLarge = MediaQuery.textScalerOf(context).scale(1) > 1.5;
+    // Long text reads better under its label than squeezed beside it.
+    final stacked =
+        value.length > 24 || MediaQuery.textScalerOf(context).scale(1) > 1.5;
+    final align = stacked ? TextAlign.start : TextAlign.end;
+    final valueText = selectable
+        ? SelectableText(value, textAlign: align, style: style)
+        : Text(value, textAlign: align, style: style);
+    final labelText = Row(
+      children: [
+        _bar(4, 20, accent),
+        const SizedBox(width: BocSpace.xs),
+        Flexible(
+          child: Text(
+            label,
+            style: text.bodyMedium?.copyWith(color: colors.textTertiary),
+          ),
+        ),
+      ],
+    );
     return DecoratedBox(
       decoration: BoxDecoration(
         border: Border(bottom: BorderSide(color: colors.border)),
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: BocSpace.md),
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final stacked = stackLarge || constraints.maxWidth < 360;
-            final align = stacked ? TextAlign.start : TextAlign.end;
-            final valueText = selectable
-                ? SelectableText(value, textAlign: align, style: style)
-                : Text(value, textAlign: align, style: style);
-            final labelText = Row(
-              children: [
-                _bar(4, 20, accent),
-                const SizedBox(width: BocSpace.xs),
-                Flexible(
-                  child: Text(
-                    label,
-                    style: text.bodyMedium?.copyWith(
-                      color: colors.textTertiary,
-                    ),
-                  ),
-                ),
-              ],
-            );
-            if (stacked) {
-              return Column(
+        child: stacked
+            ? Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   labelText,
                   const SizedBox(height: BocSpace.xxs),
-                  Padding(
-                    padding: const EdgeInsets.only(left: BocSpace.sm),
-                    child: valueText,
-                  ),
+                  valueText,
                 ],
-              );
-            }
-            return Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(flex: 2, child: labelText),
-                const SizedBox(width: BocSpace.md),
-                Expanded(flex: 3, child: valueText),
-              ],
-            );
-          },
-        ),
+              )
+            : Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: labelText),
+                  const SizedBox(width: BocSpace.md),
+                  valueText,
+                ],
+              ),
       ),
     );
   }
@@ -499,7 +557,7 @@ class _SupportStrip extends StatelessWidget {
       fontWeight: FontWeight.w600,
     );
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SizedBox(height: BocSpace.md),
         Text.rich(
@@ -519,6 +577,7 @@ class _SupportStrip extends StatelessWidget {
         ),
         Wrap(
           spacing: BocSpace.md,
+          alignment: WrapAlignment.spaceBetween,
           children: [
             _ContactLink(
               label: supportPhone,
