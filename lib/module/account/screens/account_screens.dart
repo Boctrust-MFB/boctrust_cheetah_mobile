@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 import 'package:intl/intl.dart' show DateFormat;
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../../app/app_router.dart';
 import '../../../app/app_version_label.dart';
@@ -123,20 +122,6 @@ class _AccountPageState extends FlowPageState<AccountScreen> {
     AuthDestination destination, {
     AuthNavigationMode mode = AuthNavigationMode.push,
   }) => openAuthDestination(ref, destination, mode: mode);
-
-  Future<void> _openSupportContact(Uri uri, String failureMessage) async {
-    var opened = false;
-    try {
-      opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
-    } catch (_) {
-      // A device may have no app registered for phone or email links.
-    }
-    if (!opened && mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(failureMessage)));
-    }
-  }
 
   @override
   Widget build(BuildContext context) => popScope(switch (widget._page) {
@@ -387,7 +372,8 @@ extension _AccountScreens on _AccountPageState {
                   icon: IconsaxPlusLinear.call,
                   title: 'Call customer care',
                   subtitle: supportPhone,
-                  onTap: () => _openSupportContact(
+                  onTap: () => openSupportContact(
+                    context,
                     Uri(scheme: 'tel', path: supportPhone),
                     'Unable to open your phone app.',
                   ),
@@ -396,7 +382,8 @@ extension _AccountScreens on _AccountPageState {
                   icon: IconsaxPlusLinear.sms,
                   title: 'Email support',
                   subtitle: supportEmail,
-                  onTap: () => _openSupportContact(
+                  onTap: () => openSupportContact(
+                    context,
                     Uri(scheme: 'mailto', path: supportEmail),
                     'Unable to open your email app.',
                   ),
