@@ -477,7 +477,7 @@ extension HomeScreenParts on FlowPageState {
           )
         else if (accountNumber == null)
           ref.watch(customerBankAccountsProvider).isLoading
-              ? const _HomeTransactionsSkeleton()
+              ? const ListRowsSkeleton(label: 'Loading your transactions')
               : _HomeTransactionsEmpty(
                   message:
                       'Your transactions will appear when your Flex account is ready.',
@@ -491,7 +491,7 @@ extension HomeScreenParts on FlowPageState {
             onAction: () => ref.invalidate(coreAccountHistoryProvider(key!)),
           )
         else if (history == null)
-          const _HomeTransactionsSkeleton()
+          const ListRowsSkeleton(label: 'Loading your transactions')
         else ...[
           if (history.failure != null) ...[
             ApiStateCard(
@@ -833,44 +833,6 @@ class _HomeWalletSkeleton extends StatelessWidget {
       ),
     );
   }
-}
-
-class _HomeTransactionsSkeleton extends StatelessWidget {
-  const _HomeTransactionsSkeleton();
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    label: 'Loading your transactions',
-    liveRegion: true,
-    child: ExcludeSemantics(
-      child: SurfaceCard(
-        child: Column(
-          children: [
-            for (var i = 0; i < 3; i++) ...[
-              if (i > 0) const SizedBox(height: BocSpace.md),
-              const Row(
-                children: [
-                  AppShimmerBlock(width: 40, height: 40, radius: BocRadius.sm),
-                  SizedBox(width: BocSpace.sm),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        AppShimmerBlock(width: 145, height: 14),
-                        SizedBox(height: BocSpace.xs),
-                        AppShimmerBlock(width: 95, height: 10),
-                      ],
-                    ),
-                  ),
-                  AppShimmerBlock(width: 68, height: 14),
-                ],
-              ),
-            ],
-          ],
-        ),
-      ),
-    ),
-  );
 }
 
 class _HomeTransactionsEmpty extends StatelessWidget {

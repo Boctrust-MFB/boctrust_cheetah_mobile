@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
 import '../../../app/feature_capability.dart';
+import '../../../app/services.dart';
 import '../../../app/theme.dart';
 import '../../../utils/input_formatters.dart';
 import '../../app_flow/app_ui.dart';
@@ -150,8 +151,9 @@ class _BeneficiariesViewState extends ConsumerState<BeneficiariesView> {
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.all(BocSpace.gutter).clearOfNav(context),
           children: [
-            if (state.isLoading && state.data == null)
-              const ApiLoadingSection(label: 'Loading beneficiaries'),
+            if (state.data == null &&
+                (state.status == ServiceStatus.idle || state.isLoading))
+              const ListRowsSkeleton(label: 'Loading beneficiaries', rows: 4),
             if (state.isError)
               ApiStateCard(
                 title: 'Beneficiaries unavailable',

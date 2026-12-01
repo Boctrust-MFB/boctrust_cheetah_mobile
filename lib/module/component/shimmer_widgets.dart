@@ -80,3 +80,46 @@ class _AppShimmerBlockState extends State<AppShimmerBlock>
     );
   }
 }
+
+/// Placeholder rows for a list that is still loading. The parent label is the
+/// only thing a screen reader announces.
+class ListRowsSkeleton extends StatelessWidget {
+  const ListRowsSkeleton({required this.label, this.rows = 3, super.key});
+
+  final String label;
+  final int rows;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: label,
+    liveRegion: true,
+    child: ExcludeSemantics(
+      child: SurfaceCard(
+        child: Column(
+          children: [
+            for (var i = 0; i < rows; i++) ...[
+              if (i > 0) const SizedBox(height: BocSpace.md),
+              const Row(
+                children: [
+                  AppShimmerBlock(width: 40, height: 40, radius: BocRadius.sm),
+                  SizedBox(width: BocSpace.sm),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        AppShimmerBlock(width: 145, height: 14),
+                        SizedBox(height: BocSpace.xs),
+                        AppShimmerBlock(width: 95, height: 10),
+                      ],
+                    ),
+                  ),
+                  AppShimmerBlock(width: 68, height: 14),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    ),
+  );
+}
