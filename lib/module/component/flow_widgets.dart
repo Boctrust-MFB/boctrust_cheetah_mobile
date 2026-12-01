@@ -443,16 +443,20 @@ class _BocStatusMarkState extends State<BocStatusMark>
     final colors = context.bocColors;
     final (color, container, label) = switch (widget.kind) {
       BocStatusKind.success => (
-        colors.success,
+        colors.successText,
         colors.successContainer,
         'Successful',
       ),
       BocStatusKind.pending => (
-        colors.warning,
+        colors.warningText,
         colors.warningContainer,
         'Processing',
       ),
-      BocStatusKind.failed => (colors.error, colors.errorContainer, 'Failed'),
+      BocStatusKind.failed => (
+        colors.errorText,
+        colors.errorContainer,
+        'Failed',
+      ),
     };
     final size = widget.size;
     return Semantics(

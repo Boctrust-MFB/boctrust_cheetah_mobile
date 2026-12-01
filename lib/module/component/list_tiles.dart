@@ -69,7 +69,7 @@ class TransactionTile extends StatelessWidget {
     final (icon, tint, container, sign, amountColor) = switch (direction) {
       TransactionDirection.credit => (
         IconsaxPlusLinear.arrow_down_1,
-        colors.success,
+        colors.successText,
         colors.successContainer,
         '+',
         colors.successText,

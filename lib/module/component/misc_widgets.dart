@@ -28,10 +28,11 @@ class RoundedIcon extends StatelessWidget {
 
 /// Compact status chip.
 ///
-/// Defaults to the brand gold so existing callers are unchanged. Pass
+/// The plain constructor defaults to the brand gold so existing callers are
+/// unchanged; [SmallPill.pending] uses the warning roles. Pass
 /// [foreground]/[background] for semantic states. The chip always carries its
 /// own text, so colour is never the only status signal.
-enum _PillTone { neutral, success, failed, unavailable }
+enum _PillTone { neutral, pending, success, failed, unavailable }
 
 /// A short status tag. Tones resolve from the theme so every tag stays
 /// legible in light, dark and high-contrast modes.
@@ -57,7 +58,8 @@ class SmallPill extends StatelessWidget {
       SmallPill._tone(text, _PillTone.success);
 
   /// Pending, in progress, or awaiting review.
-  factory SmallPill.pending(String text) => SmallPill(text: text);
+  factory SmallPill.pending(String text) =>
+      SmallPill._tone(text, _PillTone.pending);
 
   /// Failed or rejected.
   factory SmallPill.failed(String text) =>
@@ -71,6 +73,7 @@ class SmallPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.bocColors;
     final (fg, bg) = switch (_tone) {
+      _PillTone.pending => (colors.warningText, colors.warningContainer),
       _PillTone.success => (colors.successText, colors.successContainer),
       _PillTone.failed => (colors.errorText, colors.errorContainer),
       _PillTone.unavailable => (colors.textTertiary, colors.surfaceMuted),

@@ -83,8 +83,8 @@ class BocReceiptCard extends StatelessWidget {
             padding: const EdgeInsets.all(BocSpace.sm),
             child: CircleAvatar(
               radius: 20,
-              backgroundColor: colors.success,
-              child: const Icon(Icons.check_rounded, color: Colors.white),
+              backgroundColor: colors.successText,
+              child: Icon(Icons.check_rounded, color: colors.successContainer),
             ),
           ),
         ),

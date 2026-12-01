@@ -85,13 +85,16 @@ class ApiStateCard extends StatelessWidget {
     );
   }
 
-  Color _color(BuildContext context) => switch (tone) {
-    ApiStateTone.info => BocColors.blue,
-    ApiStateTone.success => BocColors.green,
-    ApiStateTone.warning => BocColors.gold,
-    ApiStateTone.error => BocColors.red,
-    ApiStateTone.blocked => BocColors.grey,
-  };
+  Color _color(BuildContext context) {
+    final colors = context.bocColors;
+    return switch (tone) {
+      ApiStateTone.info => colors.info,
+      ApiStateTone.success => colors.successText,
+      ApiStateTone.warning => colors.warningText,
+      ApiStateTone.error => colors.errorText,
+      ApiStateTone.blocked => colors.textTertiary,
+    };
+  }
 
   IconData get _icon => switch (tone) {
     ApiStateTone.info => IconsaxPlusLinear.info_circle,
