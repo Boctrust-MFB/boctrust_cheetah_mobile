@@ -141,6 +141,7 @@ class _CoreAccountHistoryListState
         context,
         row,
         hidden: ref.read(homeBalanceHiddenProvider),
+        accountNumber: widget.accountNumber,
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: BocSpace.md),

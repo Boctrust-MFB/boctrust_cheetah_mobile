@@ -13,6 +13,7 @@ import '../../../app/auth_navigation_provider.dart';
 import '../../../app/boc_icons.dart';
 import '../../../app/feature_capability.dart';
 import '../../../app/services.dart';
+import '../../../app/support_contacts.dart';
 import '../../../app/theme.dart';
 import '../../../app/theme_controller.dart';
 import '../../../helper/local_notification_service.dart';
@@ -385,18 +386,18 @@ extension _AccountScreens on _AccountPageState {
                 SettingsTile(
                   icon: IconsaxPlusLinear.call,
                   title: 'Call customer care',
-                  subtitle: '09064641439',
+                  subtitle: supportPhone,
                   onTap: () => _openSupportContact(
-                    Uri(scheme: 'tel', path: '09064641439'),
+                    Uri(scheme: 'tel', path: supportPhone),
                     'Unable to open your phone app.',
                   ),
                 ),
                 SettingsTile(
                   icon: IconsaxPlusLinear.sms,
                   title: 'Email support',
-                  subtitle: 'enquiries@boctrustmfb.com',
+                  subtitle: supportEmail,
                   onTap: () => _openSupportContact(
-                    Uri(scheme: 'mailto', path: 'enquiries@boctrustmfb.com'),
+                    Uri(scheme: 'mailto', path: supportEmail),
                     'Unable to open your email app.',
                   ),
                 ),

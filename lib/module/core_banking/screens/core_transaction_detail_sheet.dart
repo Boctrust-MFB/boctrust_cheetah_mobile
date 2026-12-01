@@ -6,6 +6,7 @@ import '../../../app/theme.dart';
 import '../../../utils/utils.dart';
 import '../../app_flow/app_ui.dart';
 import '../model/core_account_transactions.dart';
+import 'core_receipt_screen.dart';
 
 /// Compact reversal marker shared by transaction rows and the detail sheet.
 class CoreReversedIndicator extends StatelessWidget {
@@ -55,6 +56,7 @@ Future<void> showCoreTransactionDetailSheet(
   BuildContext context,
   CoreAccountTransaction row, {
   required bool hidden,
+  String? accountNumber,
 }) async {
   final credit = row.type == CoreTransactionType.credit;
   final amount = formatApiAmount(row.amount, currency: 'NGN');
@@ -62,6 +64,7 @@ Future<void> showCoreTransactionDetailSheet(
   final date = row.date == null
       ? 'Unavailable'
       : DateFormat('d MMM yyyy, h:mm a').format(row.date!.toLocal());
+  final navigator = Navigator.of(context);
   await AppActionSheet.show<void>(
     context: context,
     builder: (sheet) {
@@ -73,6 +76,23 @@ Future<void> showCoreTransactionDetailSheet(
         iconColor: credit ? colors.successText : colors.info,
         iconBackground: credit ? colors.successContainer : colors.infoContainer,
         title: row.narration ?? (credit ? 'Money received' : 'Money sent'),
+        footer: hasReceipt(row)
+            ? SecondaryButton(
+                label: 'View receipt',
+                icon: IconsaxPlusLinear.receipt_1,
+                onPressed: () {
+                  Navigator.of(sheet).pop();
+                  navigator.push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => CoreReceiptScreen(
+                        row: row,
+                        accountNumber: accountNumber,
+                      ),
+                    ),
+                  );
+                },
+              )
+            : null,
         child: SizedBox(
           width: double.infinity,
           child: Column(
