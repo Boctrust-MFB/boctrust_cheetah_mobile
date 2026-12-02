@@ -10,6 +10,7 @@ import '../../helper/fcm_service.dart';
 import 'update_policy.dart';
 
 const String _policyKey = 'app_update_policy_v1';
+const String _scanPromoKey = 'scan_to_pay_promo_enabled';
 const String _defaultPolicyJson =
     '{"android":{"enabled":false},"ios":{"enabled":false}}';
 
@@ -42,7 +43,10 @@ class UpdatePolicyService {
     if (existing != null) return existing;
     final setup = () async {
       final config = FirebaseRemoteConfig.instance;
-      await config.setDefaults({_policyKey: _defaultPolicyJson});
+      await config.setDefaults({
+        _policyKey: _defaultPolicyJson,
+        _scanPromoKey: false,
+      });
       await config.setConfigSettings(
         RemoteConfigSettings(
           fetchTimeout: const Duration(seconds: 10),
@@ -77,6 +81,16 @@ class UpdatePolicyService {
       return UpdatePolicy.fromJson(decoded, platform);
     } catch (_) {
       return null;
+    }
+  }
+
+  Future<bool> scanPromoEnabled() async {
+    if (!firebaseReady) return false;
+    try {
+      final config = await _config();
+      return config.getBool(_scanPromoKey);
+    } catch (_) {
+      return false;
     }
   }
 
