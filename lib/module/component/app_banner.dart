@@ -125,67 +125,106 @@ class _AppBannerState extends State<_AppBanner>
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final colors = context.bocColors;
-    final (icon, foreground, container) = switch (widget.tone) {
+    final dark = theme.brightness == Brightness.dark;
+    final (icon, accent) = switch (widget.tone) {
       AppBannerTone.success => (
         IconsaxPlusLinear.tick_circle,
         colors.successText,
-        colors.successContainer,
       ),
-      AppBannerTone.error => (
-        IconsaxPlusLinear.warning_2,
-        colors.errorText,
-        colors.errorContainer,
-      ),
-      AppBannerTone.info => (
-        IconsaxPlusLinear.info_circle,
-        colors.info,
-        colors.infoContainer,
-      ),
+      AppBannerTone.error => (IconsaxPlusLinear.warning_2, colors.errorText),
+      AppBannerTone.info => (IconsaxPlusLinear.info_circle, colors.info),
     };
+    final radius = BorderRadius.circular(BocRadius.md);
 
     return Align(
       alignment: Alignment.topCenter,
       child: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(BocSpace.md),
-          child: FadeTransition(
-            opacity: _curved,
-            child: SlideTransition(
-              position: Tween<Offset>(
-                begin: const Offset(0, -0.5),
-                end: Offset.zero,
-              ).animate(_curved),
-              child: Material(
-                color: container,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(BocRadius.md),
-                  side: BorderSide(color: colors.border),
-                ),
-                child: Semantics(
-                  onTapHint: 'Dismiss',
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(BocRadius.md),
-                    onTap: widget.onDismiss,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: BocSpace.md,
-                        vertical: BocSpace.sm,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 560),
+            child: FadeTransition(
+              opacity: _curved,
+              child: SlideTransition(
+                position: Tween<Offset>(
+                  begin: const Offset(0, -0.5),
+                  end: Offset.zero,
+                ).animate(_curved),
+                child: Dismissible(
+                  key: const ValueKey('app-banner'),
+                  direction: DismissDirection.up,
+                  onDismissed: (_) => widget.onDismiss(),
+                  // Floats like the bottom navigation, with its shadow.
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      borderRadius: radius,
+                      boxShadow: [
+                        BoxShadow(
+                          color: dark
+                              ? const Color(0x99000000)
+                              : const Color(0x380F1D2B),
+                          offset: const Offset(0, 3),
+                          blurRadius: 8,
+                        ),
+                        BoxShadow(
+                          color: dark
+                              ? const Color(0x55000000)
+                              : const Color(0x260F1D2B),
+                          offset: const Offset(0, 10),
+                          blurRadius: 24,
+                        ),
+                      ],
+                    ),
+                    child: Material(
+                      color: colors.surface,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: radius,
+                        side: BorderSide(color: colors.border),
                       ),
-                      child: Row(
-                        children: [
-                          Icon(icon, color: foreground, size: 20),
-                          const SizedBox(width: BocSpace.sm),
-                          Expanded(
-                            child: Text(
-                              widget.message,
-                              maxLines: 3,
-                              overflow: TextOverflow.ellipsis,
-                              style: Theme.of(context).textTheme.bodyMedium
-                                  ?.copyWith(color: foreground),
+                      child: Semantics(
+                        onTapHint: 'Dismiss',
+                        child: InkWell(
+                          borderRadius: radius,
+                          onTap: widget.onDismiss,
+                          child: Padding(
+                            padding: const EdgeInsets.all(BocSpace.sm),
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 36,
+                                  height: 36,
+                                  decoration: BoxDecoration(
+                                    color: accent.withValues(alpha: 0.13),
+                                    borderRadius: BorderRadius.circular(
+                                      BocRadius.sm,
+                                    ),
+                                  ),
+                                  child: Icon(icon, color: accent, size: 18),
+                                ),
+                                const SizedBox(width: BocSpace.sm),
+                                Expanded(
+                                  child: Text(
+                                    widget.message,
+                                    maxLines: 3,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.bodyMedium?.copyWith(
+                                      color: colors.textPrimary,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: BocSpace.xs),
+                                Icon(
+                                  IconsaxPlusLinear.close_circle,
+                                  size: 18,
+                                  color: colors.textTertiary,
+                                ),
+                              ],
                             ),
                           ),
-                        ],
+                        ),
                       ),
                     ),
                   ),
