@@ -84,6 +84,25 @@ class _HomeNoticeRowState extends State<_HomeNoticeRow> {
     final theme = Theme.of(context);
     final color = apiToneColor(context, notice.tone);
     final label = notice.actionLabel;
+    final stacked = MediaQuery.textScalerOf(context).scale(1) > 1.3;
+    final Widget trailing = _busy
+        ? SizedBox.square(
+            dimension: 16,
+            child: CircularProgressIndicator(strokeWidth: 2, color: color),
+          )
+        : label != null
+        ? Text(
+            label,
+            style: theme.textTheme.labelLarge?.copyWith(
+              color: color,
+              fontWeight: FontWeight.w700,
+            ),
+          )
+        : Icon(
+            IconsaxPlusLinear.arrow_right_3,
+            size: 18,
+            color: colors.textTertiary,
+          );
     return MergeSemantics(
       child: Semantics(
         button: true,
@@ -101,38 +120,26 @@ class _HomeNoticeRowState extends State<_HomeNoticeRow> {
                   RoundedIcon(icon: notice.icon, color: color, size: 40),
                   const SizedBox(width: BocSpace.sm),
                   Expanded(
-                    child: Text(
-                      notice.title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: colors.textPrimary,
-                      ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          notice.title,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: colors.textPrimary,
+                          ),
+                        ),
+                        if (stacked) ...[
+                          const SizedBox(height: BocSpace.xxs),
+                          trailing,
+                        ],
+                      ],
                     ),
                   ),
-                  const SizedBox(width: BocSpace.sm),
-                  if (_busy)
-                    SizedBox.square(
-                      dimension: 16,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: color,
-                      ),
-                    )
-                  else if (label != null)
-                    Text(
-                      label,
-                      style: theme.textTheme.labelLarge?.copyWith(
-                        color: color,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    )
-                  else
-                    Icon(
-                      IconsaxPlusLinear.arrow_right_3,
-                      size: 18,
-                      color: colors.textTertiary,
-                    ),
+                  if (!stacked) ...[
+                    const SizedBox(width: BocSpace.sm),
+                    trailing,
+                  ],
                 ],
               ),
             ),

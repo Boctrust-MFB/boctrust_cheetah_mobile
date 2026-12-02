@@ -500,11 +500,13 @@ class QuickAction extends StatelessWidget {
     required this.background,
     required this.foreground,
     required this.onTap,
+    this.semanticLabel,
     super.key,
   });
 
   final IconData icon;
   final String label;
+  final String? semanticLabel;
   final Color background;
   final Color foreground;
   final VoidCallback onTap;
@@ -513,14 +515,14 @@ class QuickAction extends StatelessWidget {
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
-      label: label,
+      label: semanticLabel ?? label,
       onTap: onTap,
       excludeSemantics: true,
       child: InkWell(
         borderRadius: BorderRadius.circular(BocRadius.sm),
         onTap: onTap,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 72, minWidth: 64),
+          constraints: const BoxConstraints(minHeight: 72, minWidth: 56),
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: BocSpace.xxs),
             child: Column(
@@ -540,8 +542,8 @@ class QuickAction extends StatelessWidget {
                 Text(
                   label,
                   textAlign: TextAlign.center,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                  maxLines: 2,
+                  softWrap: true,
                   style: Theme.of(context).textTheme.titleSmall,
                 ),
               ],
