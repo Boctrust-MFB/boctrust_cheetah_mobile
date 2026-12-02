@@ -6,6 +6,18 @@ part of '../app_flow/app_ui.dart';
 /// It is distinct from [error]: there is nothing for the user to retry.
 enum ApiStateTone { info, success, warning, error, blocked }
 
+/// The text/glyph colour for [tone], from the status text roles.
+Color apiToneColor(BuildContext context, ApiStateTone tone) {
+  final colors = context.bocColors;
+  return switch (tone) {
+    ApiStateTone.info => colors.info,
+    ApiStateTone.success => colors.successText,
+    ApiStateTone.warning => colors.warningText,
+    ApiStateTone.error => colors.errorText,
+    ApiStateTone.blocked => colors.textTertiary,
+  };
+}
+
 /// Shared card for the non-data states of an API-driven section:
 /// empty, error, informational, and contract-blocked.
 ///
@@ -33,7 +45,7 @@ class ApiStateCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final color = _color(context);
+    final color = apiToneColor(context, tone);
     final label = actionLabel;
     final action = onAction;
 
@@ -83,17 +95,6 @@ class ApiStateCard extends StatelessWidget {
         ],
       ),
     );
-  }
-
-  Color _color(BuildContext context) {
-    final colors = context.bocColors;
-    return switch (tone) {
-      ApiStateTone.info => colors.info,
-      ApiStateTone.success => colors.successText,
-      ApiStateTone.warning => colors.warningText,
-      ApiStateTone.error => colors.errorText,
-      ApiStateTone.blocked => colors.textTertiary,
-    };
   }
 
   IconData get _icon => switch (tone) {

@@ -31,6 +31,7 @@ import '../../notifications/provider/user_notification_providers.dart';
 import '../../onboarding/provider/auth_session_provider.dart';
 import '../model/user_home_model.dart';
 import '../provider/home_provider.dart';
+import 'home_notices.dart';
 
 /// The signed-in landing page.
 class HomeScreen extends ConsumerStatefulWidget {
@@ -100,6 +101,56 @@ extension HomeScreenParts on FlowPageState {
     final canUpgrade = hasHigherTier && contactsReadyForKyc;
     final colors = context.bocColors;
     final theme = Theme.of(context);
+    final wallet = _homeWalletSection(accountsState, homeState);
+    final notices = [
+      if (profileState.isError || tierState.isError)
+        HomeNotice(
+          icon: IconsaxPlusLinear.warning_2,
+          title: "Some account details didn't load",
+          tone: ApiStateTone.warning,
+          actionLabel: 'Retry',
+          onTap: () async {
+            await Future.wait([
+              ref.read(userProfileProvider.notifier).load(),
+              ref.read(userTierProvider.notifier).load(),
+            ]);
+          },
+        ),
+      if (wallet.balanceStale)
+        HomeNotice(
+          icon: IconsaxPlusLinear.warning_2,
+          title: "Couldn't refresh your balance",
+          tone: ApiStateTone.warning,
+          actionLabel: 'Retry',
+          onTap: _retryWallet,
+        )
+      else if (wallet.balanceMissing)
+        HomeNotice(
+          icon: IconsaxPlusLinear.wallet_remove,
+          title: 'Balance unavailable',
+          tone: ApiStateTone.warning,
+          actionLabel: 'Retry',
+          onTap: _retryWallet,
+        ),
+      if (profile != null && !contactsReadyForKyc && kycRemaining)
+        HomeNotice(
+          icon: IconsaxPlusLinear.sms,
+          title: 'Verify your ${missingKycContacts(profile)}',
+          tone: ApiStateTone.info,
+          onTap: () async {
+            if (await ensureContactsForKyc() && mounted) {
+              await Navigator.of(context).pushNamed(AppRoutes.tierOverview);
+            }
+          },
+        ),
+      if (canUpgrade && tierSummary != null)
+        HomeNotice(
+          icon: IconsaxPlusLinear.shield_tick,
+          title: 'Complete KYC for higher limits',
+          tone: ApiStateTone.info,
+          onTap: () => Navigator.of(context).pushNamed(AppRoutes.tierOverview),
+        ),
+    ];
 
     return AppScaffold(
       centerTitle: false,
@@ -166,24 +217,6 @@ extension HomeScreenParts on FlowPageState {
             BocSpace.lg,
           ).clearOfNav(context),
           children: [
-            if (profileState.isError || tierState.isError) ...[
-              ApiStateCard(
-                title: 'Some account details did not load',
-                message:
-                    profileState.message ??
-                    tierState.message ??
-                    'Unable to refresh your account details.',
-                tone: ApiStateTone.warning,
-                actionLabel: 'Retry',
-                onAction: () async {
-                  await Future.wait([
-                    ref.read(userProfileProvider.notifier).load(),
-                    ref.read(userTierProvider.notifier).load(),
-                  ]);
-                },
-              ),
-              const SizedBox(height: BocSpace.md),
-            ],
             if (restrictions != null && restrictions.hasAnyRestriction) ...[
               ApiStateCard(
                 title: restrictions.isAccountRestricted
@@ -194,15 +227,7 @@ extension HomeScreenParts on FlowPageState {
               ),
               const SizedBox(height: BocSpace.md),
             ],
-            ..._homeWalletSection(accountsState, homeState),
-            if (profile != null && !contactsReadyForKyc && kycRemaining) ...[
-              const SizedBox(height: BocSpace.sm),
-              contactRequirementCard(
-                profile,
-                onVerified: () =>
-                    Navigator.of(context).pushNamed(AppRoutes.tierOverview),
-              ),
-            ],
+            ...wallet.widgets,
             const SizedBox(height: BocSpace.sm),
             Container(
               padding: const EdgeInsets.symmetric(
@@ -245,60 +270,9 @@ extension HomeScreenParts on FlowPageState {
                 ],
               ),
             ),
-            if (canUpgrade && tierSummary != null) ...[
+            if (notices.isNotEmpty) ...[
               const SizedBox(height: BocSpace.sm),
-              Container(
-                padding: const EdgeInsets.all(BocSpace.md),
-                decoration: BoxDecoration(
-                  color: colors.surface,
-                  borderRadius: BorderRadius.circular(BocRadius.md),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: colors.smartSaveContainer,
-                            borderRadius: BorderRadius.circular(BocRadius.sm),
-                          ),
-                          child: SizedBox.square(
-                            dimension: 40,
-                            child: Icon(
-                              IconsaxPlusLinear.shield_tick,
-                              color: colors.smartSaveAccent,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: BocSpace.sm),
-                        Expanded(
-                          child: Text(
-                            tierSummary.tierLabel,
-                            style: theme.textTheme.titleMedium,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: BocSpace.sm),
-                    _HomeLimitLine(
-                      label: 'Daily transfer limit',
-                      value: tierSummary.dailyTransferLimit.displayValue,
-                    ),
-                    _HomeLimitLine(
-                      label: 'Max wallet balance',
-                      value: tierSummary.maxWalletBalance.displayValue,
-                    ),
-                    const SizedBox(height: BocSpace.sm),
-                    SecondaryButton(
-                      label: 'Complete KYC',
-                      onPressed: () => Navigator.of(
-                        context,
-                      ).pushNamed(AppRoutes.tierOverview),
-                    ),
-                  ],
-                ),
-              ),
+              HomeNoticeList(notices: notices),
             ],
             const SizedBox(height: BocSpace.xs),
             _homeTransactionsSection(
@@ -316,7 +290,13 @@ extension HomeScreenParts on FlowPageState {
   ///
   /// Core's Flex account is authoritative once the customer has one; until
   /// then the User Service Flex wallet is shown (see `resolveFlexBalance`).
-  List<Widget> _homeWalletSection(
+  Future<void> _retryWallet() => Future.wait([
+    ref.read(customerBankAccountsProvider.notifier).load(),
+    ref.read(userHomeProvider.notifier).load(),
+  ]);
+
+  ({List<Widget> widgets, bool balanceStale, bool balanceMissing})
+  _homeWalletSection(
     NotifierState<CustomerBankAccountsData> accountsState,
     NotifierState<UserHomeData> homeState,
   ) {
@@ -324,70 +304,61 @@ extension HomeScreenParts on FlowPageState {
       core: accountsState.data,
       wallet: homeState.data?.flexWallet,
     );
-    Future<void> retry() => Future.wait([
-      ref.read(customerBankAccountsProvider.notifier).load(),
-      ref.read(userHomeProvider.notifier).load(),
-    ]);
     bool pending(NotifierState<Object?> state) =>
         state.data == null &&
         (state.isLoading || state.status == ServiceStatus.idle);
 
     if (flex == null) {
       if (pending(accountsState) || pending(homeState)) {
-        return [const _HomeWalletSkeleton()];
+        return (
+          widgets: const [_HomeWalletSkeleton()],
+          balanceStale: false,
+          balanceMissing: false,
+        );
       }
       final bothFailed = accountsState.data == null && homeState.data == null;
-      return [
-        bothFailed
-            ? ApiStateCard(
-                title: 'Balance unavailable',
-                message: 'We could not load your wallet balance.',
-                tone: ApiStateTone.error,
-                actionLabel: 'Retry',
-                onAction: retry,
-              )
-            : const ApiStateCard(
-                title: 'Wallet information unavailable',
-                message:
-                    'Your wallet details are unavailable right now. Refresh '
-                    'to try again.',
-                tone: ApiStateTone.info,
-              ),
-      ];
+      final card = bothFailed
+          ? ApiStateCard(
+              title: 'Balance unavailable',
+              message: 'We could not load your wallet balance.',
+              tone: ApiStateTone.error,
+              actionLabel: 'Retry',
+              onAction: _retryWallet,
+            )
+          : const ApiStateCard(
+              title: 'Wallet information unavailable',
+              message:
+                  'Your wallet details are unavailable right now. Refresh '
+                  'to try again.',
+              tone: ApiStateTone.info,
+            );
+      return (widgets: [card], balanceStale: false, balanceMissing: false);
     }
 
     final source = flex.isCoreAccount ? accountsState : homeState;
-    return [
-      if (source.isError) ...[
-        ApiStateCard(
-          title: 'Showing your last known balance',
-          message: source.message ?? 'We could not refresh your wallet.',
-          tone: ApiStateTone.warning,
-          actionLabel: 'Retry',
-          onAction: retry,
-        ),
-        const SizedBox(height: 14),
-      ] else if (flex.availableBalance == null && !source.isLoading) ...[
-        // Core listed the account but returned no balance for it.
-        ApiStateCard(
-          title: 'Balance unavailable',
-          message: "We couldn't get your balance right now.",
-          tone: ApiStateTone.warning,
-          actionLabel: 'Retry',
-          onAction: retry,
-        ),
-        const SizedBox(height: 14),
+    final stale = source.isError;
+    // Core listed the account but returned no balance for it.
+    final missing =
+        !stale && flex.availableBalance == null && !source.isLoading;
+    return (
+      widgets: [
+        _flexWalletCard(flex, loading: source.isLoading, stale: stale),
+        if (flex.frozenAccountNumber case final frozen?)
+          FrozenAccountBanner.flex(
+            frozen,
+            onUnfreeze: (number) => openUnfreezeFlow(context, ref, number),
+          ),
       ],
-      _flexWalletCard(flex, loading: source.isLoading),
-      if (flex.frozenAccountNumber case final frozen?)
-        FrozenAccountBanner.flex(
-          frozen,
-          onUnfreeze: (number) => openUnfreezeFlow(context, ref, number),
-        ),
-    ];
+      balanceStale: stale,
+      balanceMissing: missing,
+    );
   }
 
-  Widget _flexWalletCard(FlexBalance flex, {required bool loading}) {
+  Widget _flexWalletCard(
+    FlexBalance flex, {
+    required bool loading,
+    required bool stale,
+  }) {
     final hidden = ref.watch(homeBalanceHiddenProvider);
     final available = formatApiAmount(flex.availableBalance, currency: 'NGN');
     // The customer's funding account number and bank, shown whenever the
@@ -417,6 +388,7 @@ extension HomeScreenParts on FlowPageState {
           : () => _copyFundingAccountNumber(funding),
       tier: ref.watch(userTierProvider).data?.currentTier,
       loading: loading,
+      note: stale ? 'Last known balance' : null,
       frozenLabel: flex.isFrozen ? 'Boc Flex account frozen' : null,
     );
   }
@@ -988,33 +960,6 @@ class _HomeTransactionRow extends StatelessWidget {
               ],
             ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _HomeLimitLine extends StatelessWidget {
-  const _HomeLimitLine({required this.label, required this.value});
-
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: BocSpace.xxs),
-      // Wraps the value under its label when large text leaves no room.
-      child: SizedBox(
-        width: double.infinity,
-        child: Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          spacing: BocSpace.sm,
-          children: [
-            Text(label, style: theme.textTheme.bodySmall),
-            Text(value, style: theme.textTheme.titleSmall?.figures),
-          ],
         ),
       ),
     );

@@ -1,0 +1,136 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:iconsax_plus/iconsax_plus.dart';
+
+import '../../../app/theme.dart';
+import '../../app_flow/app_ui.dart';
+
+/// One single-line heads-up on Home: what needs attention and how to act.
+class HomeNotice {
+  const HomeNotice({
+    required this.icon,
+    required this.title,
+    required this.tone,
+    required this.onTap,
+    this.actionLabel,
+  });
+
+  final IconData icon;
+  final String title;
+  final ApiStateTone tone;
+
+  /// Shown in the tone colour at the row's end; a chevron when null.
+  final String? actionLabel;
+  final FutureOr<void> Function() onTap;
+}
+
+/// Every [HomeNotice] in one grouped card; nothing at all when there are none.
+class HomeNoticeList extends StatelessWidget {
+  const HomeNoticeList({required this.notices, super.key});
+
+  final List<HomeNotice> notices;
+
+  @override
+  Widget build(BuildContext context) {
+    if (notices.isEmpty) return const SizedBox.shrink();
+    final colors = context.bocColors;
+    return SurfaceCard(
+      padding: EdgeInsets.zero,
+      child: Column(
+        children: [
+          for (final (index, notice) in notices.indexed) ...[
+            if (index > 0)
+              Divider(
+                height: 1,
+                indent: BocSpace.md,
+                endIndent: BocSpace.md,
+                color: colors.border,
+              ),
+            _HomeNoticeRow(notice: notice),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _HomeNoticeRow extends StatefulWidget {
+  const _HomeNoticeRow({required this.notice});
+
+  final HomeNotice notice;
+
+  @override
+  State<_HomeNoticeRow> createState() => _HomeNoticeRowState();
+}
+
+class _HomeNoticeRowState extends State<_HomeNoticeRow> {
+  bool _busy = false;
+
+  Future<void> _run() async {
+    if (_busy) return;
+    _busy = true;
+    try {
+      await widget.notice.onTap();
+    } finally {
+      _busy = false;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final notice = widget.notice;
+    final colors = context.bocColors;
+    final theme = Theme.of(context);
+    final color = apiToneColor(context, notice.tone);
+    final label = notice.actionLabel;
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        child: InkWell(
+          onTap: _run,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: BocSpace.md,
+                vertical: BocSpace.sm,
+              ),
+              child: Row(
+                children: [
+                  RoundedIcon(icon: notice.icon, color: color, size: 40),
+                  const SizedBox(width: BocSpace.sm),
+                  Expanded(
+                    child: Text(
+                      notice.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: colors.textPrimary,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: BocSpace.sm),
+                  if (label != null)
+                    Text(
+                      label,
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        color: color,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    )
+                  else
+                    Icon(
+                      IconsaxPlusLinear.arrow_right_3,
+                      size: 18,
+                      color: colors.textTertiary,
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
