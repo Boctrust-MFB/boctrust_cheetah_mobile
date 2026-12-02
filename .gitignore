@@ -52,15 +52,25 @@ app.*.map.json
 /android/app/profile
 /android/app/release
 
-# Local worktrees
+# Worktrees (all tools)
 .worktrees/
+worktrees/
+.claude/
+.codex/
 
+# Docs, plans, specs, guides, design previews: never tracked.
+# README.md at the root is the only guide in the repo.
+*.md
+!/README.md
+docs/
 plan/
 plans/
+specs/
+design/
 agent_assets/
 
-# Plans and specs stay ignored; track only the Core contract evidence.
-!docs/
-docs/**
-!docs/verification/
-!docs/verification/core-banking-integration.md
+# Tests: never tracked
+test/
+integration_test/
+test_driver/
+*_test.dart
