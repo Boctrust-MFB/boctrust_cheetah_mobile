@@ -31,6 +31,13 @@ class _SectionShellState extends ConsumerState<SectionShell> {
 
   ModalRoute<Object?>? _route;
 
+  /// Set by a first Back on Home with nothing beneath; a second Back while
+  /// it is set closes the app.
+  Timer? _exitWindow;
+
+  /// As long as the "press Back again" message stays on screen.
+  static const _exitWindowLength = Duration(seconds: 3);
+
   @override
   void initState() {
     super.initState();
@@ -46,14 +53,36 @@ class _SectionShellState extends ConsumerState<SectionShell> {
   @override
   void dispose() {
     _open.remove(this);
+    _exitWindow?.cancel();
     super.dispose();
   }
 
   void _select(AppSection section) {
     if (section == _current) return;
+    _disarmExit();
     setState(() {
       _current = section;
       _visited.add(section);
+    });
+  }
+
+  void _disarmExit() {
+    _exitWindow?.cancel();
+    _exitWindow = null;
+  }
+
+  /// Back on another hub shows Home; Back on Home asks for a second press
+  /// before the app closes.
+  void _onBlockedBack() {
+    if (_current != AppSection.home) {
+      _select(AppSection.home);
+      return;
+    }
+    ResponseHandler.showInfo('Press back again to close the app.');
+    setState(() {
+      _exitWindow = Timer(_exitWindowLength, () {
+        if (mounted) setState(_disarmExit);
+      });
     });
   }
 
@@ -76,10 +105,12 @@ class _SectionShellState extends ConsumerState<SectionShell> {
         : const Duration(milliseconds: 200);
     return PopScope(
       // A shell above other pages pops like any page. The bottom one shows
-      // Home on Back, and only Home lets Back leave the app.
-      canPop: Navigator.of(context).canPop() || _current == AppSection.home,
+      // Home on Back, and Home closes the app only on a second Back.
+      canPop:
+          Navigator.of(context).canPop() ||
+          (_current == AppSection.home && _exitWindow != null),
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _select(AppSection.home);
+        if (!didPop) _onBlockedBack();
       },
       child: Scaffold(
         extendBody: true,
