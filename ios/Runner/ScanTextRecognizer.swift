@@ -1,3 +1,4 @@
+import AVFoundation
 import CoreVideo
 import Flutter
 import ImageIO
@@ -36,9 +37,29 @@ enum ScanTextRecognizer {
           try recognizeLines(
             in: bytes, width: width, height: height, bytesPerRow: bytesPerRow, rotation: rotation)
         }
+      case "cameraAccess":
+        result(cameraAccess())
+      case "requestCameraAccess":
+        if AVCaptureDevice.authorizationStatus(for: .video) == .notDetermined {
+          AVCaptureDevice.requestAccess(for: .video) { _ in
+            DispatchQueue.main.async { result(cameraAccess()) }
+          }
+        } else {
+          result(cameraAccess())
+        }
       default:
         result(FlutterMethodNotImplemented)
       }
+    }
+  }
+
+  /// Camera permission for Scan to Pay: "granted", "askable" (never asked),
+  /// "blocked" (refused or restricted: only Settings can change it).
+  private static func cameraAccess() -> String {
+    switch AVCaptureDevice.authorizationStatus(for: .video) {
+    case .authorized: return "granted"
+    case .notDetermined: return "askable"
+    default: return "blocked"
     }
   }
 

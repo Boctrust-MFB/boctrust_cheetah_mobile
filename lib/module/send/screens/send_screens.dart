@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
@@ -16,7 +18,9 @@ import '../../core_banking/screens/core_flow_widgets.dart';
 import '../../core_banking/screens/interbank_transfer_screen.dart';
 import '../../core_banking/screens/snap_to_pay_page.dart';
 import '../model/transaction_models.dart';
+import '../provider/scan_promotion_provider.dart';
 import '../provider/transaction_provider.dart';
+import 'scan_promotion_card.dart';
 
 part 'transaction_flow_screens.dart';
 
@@ -64,6 +68,7 @@ class _SendScreenState extends FlowPageState<SendScreen> {
               onExit: back,
               onSectionSelected: goSection,
               initialAccountNumber: routeArguments.entityId,
+              initialAccountName: routeArguments.accountName,
             )
           : _sendBeneficiaryScreen(),
     _SendPage.otherBank =>
@@ -73,6 +78,7 @@ class _SendScreenState extends FlowPageState<SendScreen> {
               onSectionSelected: goSection,
               initialAccountNumber: routeArguments.entityId,
               initialBankCode: routeArguments.bankCode,
+              initialAccountName: routeArguments.accountName,
             )
           : _sendBankScreen(),
     _SendPage.scan => _scanScreen(),
@@ -163,13 +169,12 @@ extension SendScreens on FlowPageState {
             caption: 'Pay with a photo',
             padding: EdgeInsets.zero,
             children: [
-              SettingsTile(
-                icon: IconsaxPlusLinear.scan_barcode,
-                title: 'Scan to pay',
-                subtitle: scanAvailable
-                    ? 'Read an account number from a photo'
-                    : 'Not available yet',
-                onTap: _openScanToPay,
+              ScanPromotionCard(
+                featured:
+                    scanAvailable &&
+                    (ref.watch(scanPromotionFeaturedProvider).value ?? false),
+                available: scanAvailable,
+                onTap: openScanToPay,
               ),
             ],
           ),
@@ -204,9 +209,9 @@ extension SendScreens on FlowPageState {
     message: 'Sending money to another bank is not available yet.',
   );
 
-  /// Camera access is settled before the page opens, so the system prompt
-  /// never covers the viewfinder.
-  Future<void> _openScanToPay() async {
+  /// Camera access is asked for on this tap, so the system prompt shows
+  /// over this screen and the scanner opens already reading.
+  Future<void> openScanToPay() async {
     if (transfersPaused(context, ref)) return;
     if (ref
         .read(featureAvailabilityProvider(FeatureCapability.scanToPay))
@@ -222,10 +227,18 @@ extension SendScreens on FlowPageState {
           .isAvailable
       ? SnapToPayPage(
           onExit: back,
-          onSend: (route, number, bankCode) => go(
-            route,
-            arguments: AppRouteArguments(entityId: number, bankCode: bankCode),
-          ),
+          // Replaces the scanner, so its camera closes as the transfer opens.
+          onSend: (route, number, bankCode, accountName) {
+            unawaited(recordScanUse(ref));
+            goReplacing(
+              route,
+              arguments: AppRouteArguments(
+                entityId: number,
+                bankCode: bankCode,
+                accountName: accountName,
+              ),
+            );
+          },
         )
       : _scanUnavailable();
 

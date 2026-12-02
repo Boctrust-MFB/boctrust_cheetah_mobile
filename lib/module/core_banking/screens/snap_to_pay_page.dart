@@ -1,215 +1,259 @@
 import 'dart:async';
-import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:camera/camera.dart';
+import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:permission_handler/permission_handler.dart';
 
 import '../../../app/app_router.dart';
 import '../../../app/feature_capability.dart';
 import '../../../app/theme.dart';
-import '../../../utils/input_formatters.dart';
+import '../../../utils/utils.dart';
 import '../../app_flow/app_ui.dart';
 import '../model/interbank_models.dart';
 import '../model/scan_text_models.dart';
+import '../provider/core_account_providers.dart';
 import '../provider/core_payments_providers.dart';
-import '../service/scan_bank_matcher.dart';
+import '../service/scan_account_reader.dart';
+import '../service/scan_camera_access.dart';
 import '../service/scan_candidate_extractor.dart';
-import '../service/scan_image_file.dart';
 import '../service/scan_frame_stabilizer.dart';
 import '../service/scan_text_recognizer.dart';
 import 'core_flow_widgets.dart';
+import 'scan_to_pay_widgets.dart';
+import 'snap_number_button.dart';
 
 bool get _isAndroid =>
     !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
-bool _isAccessDenied(CameraException error) =>
-    error.code.contains('AccessDenied') ||
-    error.code.contains('AccessRestricted');
-
-/// Asks for camera access before the Scan to pay page opens, so the system
-/// prompt never interrupts the viewfinder. Android asks through the runtime
-/// permission; iOS has no permission_handler camera macro here, so opening
-/// the camera once raises its own prompt. A refusal still opens the page,
-/// which then offers the gallery and Settings.
+/// Asks for the camera as Scan to pay is tapped, so the system prompt shows
+/// over the Send screen and the scanner opens already reading. A refusal
+/// still opens the page, which offers typing, a photo and Settings.
 Future<void> prepareScanCamera() async {
-  if (_isAndroid) {
-    await Permission.camera.request();
-    return;
-  }
-  if (kIsWeb || defaultTargetPlatform != TargetPlatform.iOS) return;
-  try {
-    final cameras = await availableCameras();
-    if (cameras.isEmpty) return;
-    final probe = CameraController(
-      cameras.first,
-      ResolutionPreset.low,
-      enableAudio: false,
-    );
-    try {
-      await probe.initialize();
-    } finally {
-      await probe.dispose();
-    }
-  } on CameraException {
-    // Refused or unavailable; the page shows the gallery-only state.
-  }
+  await requestScanCamera();
 }
 
-/// Send → Scan to pay: a live viewfinder with a shutter and a gallery button.
-/// A read number is only offered for a transfer the customer then reviews.
+/// Send → Scan to pay.
+///
+/// The camera reads continuously; a number that holds steady (and passes a
+/// bank's check digit, or repeats long enough) fills the account field. The
+/// banks that number can belong to are offered as chips. When the printed
+/// text names the bank, it's looked up straight away; otherwise one tap on a
+/// chip does it. The bank's confirmed account name is shown before anything
+/// else happens, and Continue opens the amount step with that recipient.
+/// Scanning alone never moves money.
 class SnapToPayPage extends ConsumerStatefulWidget {
   const SnapToPayPage({required this.onExit, required this.onSend, super.key});
 
   final VoidCallback onExit;
 
-  /// Opens [route] with [number] to prefill its account field.
-  final void Function(String route, String number, String? bankCode) onSend;
+  /// Opens [route] for the confirmed recipient.
+  final void Function(
+    String route,
+    String number,
+    String? bankCode,
+    String accountName,
+  )
+  onSend;
 
   @override
   ConsumerState<SnapToPayPage> createState() => _SnapToPayPageState();
 }
 
-enum _CameraState { starting, ready, denied, unavailable }
+enum _Camera { starting, ready, askable, blocked, unavailable }
+
+/// Where the field's number came from.
+enum _Source { none, scan, photo, typed }
+
+final _tenDigits = RegExp(r'^\d{10}$');
 
 class _SnapToPayPageState extends ConsumerState<SnapToPayPage>
-    with WidgetsBindingObserver {
+    with WidgetsBindingObserver, SingleTickerProviderStateMixin {
   CameraController? _camera;
-  _CameraState _cameraState = _CameraState.starting;
-  final _image = ScanImageFile();
-  bool _recognizing = false;
+  _Camera _cameraState = _Camera.starting;
 
-  /// Bumped by every new image, Retake and exit, so a result that arrives
-  /// for an earlier image is ignored.
-  int _scan = 0;
+  /// Camera opens and closes run one at a time: CameraX acts on whichever
+  /// camera is bound, so overlapping calls can close the wrong one.
+  Future<void> _cameraOps = Future.value();
 
-  /// What the photo offered for review; empty when typing a number in.
-  ScanCandidates? _candidates;
-  String? _problem;
+  late final _sweep = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1600),
+  )..repeat(reverse: true);
 
-  /// Accepts a live-scanned number only once it repeats across frames.
+  final _number = TextEditingController();
+  final _focus = FocusNode();
+
+  /// Accepts a live-read number only once it holds steady.
   final _stabilizer = ScanFrameStabilizer();
 
-  /// Set for the session once the device cannot read live frames.
-  bool _liveOff = false;
+  /// Bumped whenever live reading stops being wanted, so a frame result that
+  /// was in flight is dropped.
+  int _scan = 0;
+  bool _reading = true;
   bool _frameBusy = false;
-  DateTime _lastFrame = DateTime.fromMillisecondsSinceEpoch(0);
   bool _forming = false;
+  bool _ambiguous = false;
+  DateTime _lastFrame = DateTime.fromMillisecondsSinceEpoch(0);
+
+  /// Set for the session when this build can't read live frames.
+  bool _liveOff = false;
+  bool _torch = false;
+  bool _picking = false;
+
+  _Source _source = _Source.none;
+  List<String> _bankText = const [];
+  CommercialBank? _bank;
+
+  /// The scan frame, normalised to the upright camera image, so text around
+  /// it is ignored. Null until the preview is laid out.
+  ScanTextBox? _region;
+
+  int _lookup = 0;
+  CancelToken? _lookupToken;
+  bool _verifying = false;
+  String? _verifyError;
+
+  /// Number and bank code last looked up automatically, so a failed lookup
+  /// isn't repeated by itself.
+  String? _autoTried;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _startCamera();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted ||
-          !ref
-              .read(
-                featureAvailabilityProvider(
-                  FeatureCapability.interbankTransfers,
-                ),
-              )
-              .isAvailable) {
-        return;
+    _focus.addListener(_onFocus);
+    unawaited(_openCamera());
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      unawaited(ref.read(customerBankAccountsProvider.notifier).ensureLoaded());
+      if (_available(FeatureCapability.interbankTransfers, watch: false) ||
+          _available(FeatureCapability.boctrustTransfers, watch: false)) {
+        await ref.read(interbankBanksProvider.notifier).ensureLoaded();
+        // A number read before the banks arrived can now be matched.
+        if (mounted) setState(_maybeAutoVerify);
       }
-      unawaited(ref.read(interbankBanksProvider.notifier).ensureLoaded());
     });
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _camera?.dispose();
-    _image.clear();
+    _scan++;
+    _lookupToken?.cancel();
+    _sweep.dispose();
+    _number.dispose();
+    _focus.dispose();
+    final camera = _camera;
+    _camera = null;
+    if (camera != null) _queue(camera.dispose);
     super.dispose();
   }
 
-  /// The camera is released while the app is in the background and reopened
-  /// on return, so it is never held by an invisible page.
+  // ── Camera ────────────────────────────────────────────────────────────
+
+  Future<void> _queue(Future<void> Function() op) =>
+      _cameraOps = _cameraOps.then((_) => op()).catchError((Object _) {});
+
+  /// The camera is released only once the app is out of sight, so pulling
+  /// down the notification shade doesn't blank the preview. On return,
+  /// access is checked again: it may have changed in Settings.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.inactive) {
-      final camera = _camera;
-      _camera = null;
-      camera?.dispose();
-    } else if (state == AppLifecycleState.resumed && _camera == null) {
-      _startCamera();
+    switch (state) {
+      case AppLifecycleState.hidden || AppLifecycleState.paused:
+        _scan++;
+        final camera = _camera;
+        _camera = null;
+        _torch = false;
+        if (camera != null) unawaited(_queue(camera.dispose));
+      case AppLifecycleState.resumed when _camera == null:
+        unawaited(_openCamera());
+      default:
     }
   }
 
-  Future<void> _startCamera() async {
-    setState(() => _cameraState = _CameraState.starting);
-    if (_isAndroid && !await Permission.camera.isGranted) {
-      if (mounted) setState(() => _cameraState = _CameraState.denied);
+  Future<void> _openCamera({bool ask = false}) async {
+    if (mounted && _cameraState != _Camera.starting) {
+      setState(() => _cameraState = _Camera.starting);
+    }
+    final access = ask ? await requestScanCamera() : await checkScanCamera();
+    if (!mounted) return;
+    if (access != ScanCameraAccess.granted) {
+      setState(
+        () => _cameraState = access == ScanCameraAccess.blocked
+            ? _Camera.blocked
+            : _Camera.askable,
+      );
       return;
     }
-    try {
-      final cameras = await availableCameras();
-      final back = cameras
-          .where((c) => c.lensDirection == CameraLensDirection.back)
-          .followedBy(cameras)
-          .firstOrNull;
-      if (back == null) {
-        if (mounted) setState(() => _cameraState = _CameraState.unavailable);
-        return;
-      }
-      // Live frames are read at 1080p; gallery photos are still read at full
-      // size.
-      final camera = CameraController(
-        back,
-        ResolutionPreset.veryHigh,
-        enableAudio: false,
-        imageFormatGroup: _isAndroid
-            ? ImageFormatGroup.nv21
-            : ImageFormatGroup.bgra8888,
-      );
-      await camera.initialize();
-      if (!mounted) {
-        await camera.dispose();
-        return;
-      }
-      setState(() {
-        _camera = camera;
-        _cameraState = _CameraState.ready;
-      });
-      if (_candidates == null && _problem == null && _image.path == null) {
-        await _startLive();
-      }
-    } on CameraException catch (error) {
-      if (mounted) {
+    await _queue(() async {
+      if (!mounted || _camera != null) return;
+      try {
+        final cameras = await availableCameras();
+        final back = cameras
+            .where((c) => c.lensDirection == CameraLensDirection.back)
+            .followedBy(cameras)
+            .firstOrNull;
+        if (back == null) {
+          if (mounted) setState(() => _cameraState = _Camera.unavailable);
+          return;
+        }
+        // 720p is plenty for printed digits and keeps each frame small, so
+        // reads come back fast.
+        final camera = CameraController(
+          back,
+          ResolutionPreset.high,
+          enableAudio: false,
+          imageFormatGroup: _isAndroid
+              ? ImageFormatGroup.nv21
+              : ImageFormatGroup.bgra8888,
+        );
+        await camera.initialize();
+        if (!mounted) {
+          await camera.dispose();
+          return;
+        }
+        unawaited(
+          camera.setFocusMode(FocusMode.auto).catchError((Object _) {}),
+        );
+        setState(() {
+          _camera = camera;
+          _cameraState = _Camera.ready;
+        });
+        if (_reading) await _startStream(camera);
+      } on CameraException catch (error) {
+        if (!mounted) return;
+        final denied =
+            error.code.contains('AccessDenied') ||
+            error.code.contains('AccessRestricted');
         setState(
-          () => _cameraState = _isAccessDenied(error)
-              ? _CameraState.denied
-              : _CameraState.unavailable,
+          () => _cameraState = denied ? _Camera.blocked : _Camera.unavailable,
         );
       }
-    }
+    });
   }
 
-  /// Starts reading preview frames for an account number.
-  Future<void> _startLive() async {
-    final camera = _camera;
+  Future<void> _startStream(CameraController camera) async {
     if (_liveOff ||
-        camera == null ||
         !camera.value.isInitialized ||
         camera.value.isStreamingImages) {
       return;
     }
     _stabilizer.reset();
-    _forming = false;
     try {
-      await camera.startImageStream(_onFrame);
+      await camera.startImageStream((image) => _onFrame(image, camera));
     } on CameraException {
-      // The shutter and gallery still work without live reading.
+      // Typing and photos still work without live reading.
     }
   }
 
-  Future<void> _stopLive() async {
+  Future<void> _stopStream() async {
     final camera = _camera;
     if (camera == null || !camera.value.isStreamingImages) return;
     try {
@@ -219,19 +263,29 @@ class _SnapToPayPageState extends ConsumerState<SnapToPayPage>
     }
   }
 
-  Future<void> _onFrame(CameraImage image) async {
+  Future<void> _toggleTorch() async {
     final camera = _camera;
+    if (camera == null) return;
+    final on = !_torch;
+    try {
+      await camera.setFlashMode(on ? FlashMode.torch : FlashMode.off);
+      if (mounted) setState(() => _torch = on);
+    } on CameraException {
+      _say('The torch is not available on this camera.');
+    }
+  }
+
+  // ── Live reading ──────────────────────────────────────────────────────
+
+  Future<void> _onFrame(CameraImage image, CameraController camera) async {
     final now = DateTime.now();
-    if (camera == null ||
-        !mounted ||
-        // Another screen is open over this one; reading resumes on return.
-        !(ModalRoute.of(context)?.isCurrent ?? false) ||
+    if (!mounted ||
+        !_reading ||
         _frameBusy ||
-        _recognizing ||
-        _candidates != null ||
-        _problem != null ||
-        _image.path != null ||
-        now.difference(_lastFrame) < const Duration(milliseconds: 300)) {
+        camera != _camera ||
+        // Another screen or sheet is over this one.
+        !(ModalRoute.of(context)?.isCurrent ?? false) ||
+        now.difference(_lastFrame) < const Duration(milliseconds: 120)) {
       return;
     }
     _frameBusy = true;
@@ -247,470 +301,825 @@ class _SnapToPayPageState extends ConsumerState<SnapToPayPage>
               width: image.width,
               height: image.height,
               bytesPerRow: plane.bytesPerRow,
-              // iOS frames arrive already upright; only Android's need turning.
+              // iOS frames arrive upright; only Android's need turning.
               rotation: _isAndroid ? camera.description.sensorOrientation : 0,
               format: _isAndroid
                   ? ScanFrameFormat.nv21
                   : ScanFrameFormat.bgra8888,
             ),
           );
-      final accepted = _stabilizer.add(extractScanCandidates(lines));
-      if (!mounted || scan != _scan || camera != _camera) return;
+      if (!mounted || scan != _scan || !_reading) return;
+      final frame = withoutContradictions(
+        extractScanCandidates(lines, region: _region),
+        _sendableBanks(watch: false),
+      );
+      final accepted = _stabilizer.add(frame);
       if (accepted == null) {
         if (_forming != _stabilizer.forming) {
           setState(() => _forming = _stabilizer.forming);
         }
         return;
       }
-      await _stopLive();
-      try {
-        await camera.pausePreview();
-      } on CameraException {
-        // The result still opens over a live preview.
+      final pick = pickScannedNumber(accepted);
+      final number = pick.number;
+      if (number == null) {
+        if (!_ambiguous) setState(() => _ambiguous = pick.ambiguous);
+        _stabilizer.reset();
+        return;
       }
-      await HapticFeedback.mediumImpact();
-      if (!mounted || scan != _scan) return;
-      setState(() {
-        _forming = false;
-        _candidates = accepted;
-      });
+      HapticFeedback.mediumImpact();
+      _fill(number, accepted.bankTextLines, _Source.scan);
     } on ScanRecognitionFailure catch (failure) {
       if (failure.message != ScanRecognitionFailure.unreadable) {
         _liveOff = true;
-        await _stopLive();
+        unawaited(_stopStream());
+        if (mounted) setState(() {});
       }
     } catch (_) {
-      // A frame that fails to read is skipped.
+      // A frame that fails to read is skipped; the next one retries.
     } finally {
       _frameBusy = false;
     }
   }
 
-  Future<void> _capture() async {
-    final camera = _camera;
-    if (_recognizing || camera == null || !camera.value.isInitialized) return;
-    // Drops any frame read still in flight, so it can't land mid-capture.
+  /// Stops live reading; anything already in flight is dropped.
+  void _pauseReading() {
+    if (!_reading) return;
     _scan++;
-    setState(() => _recognizing = true);
-    final XFile photo;
-    try {
-      await _stopLive();
-      photo = await camera.takePicture();
-    } on CameraException {
-      if (mounted) setState(() => _recognizing = false);
-      unawaited(_startLive());
-      _say("We couldn't take that photo. Try again.");
-      return;
-    }
-    await _recognize(photo.path);
+    _reading = false;
+    _forming = false;
+    _ambiguous = false;
+    unawaited(_stopStream());
   }
 
-  Future<void> _pickFromGallery() async {
-    if (_recognizing) return;
-    final photo = await ImagePicker().pickImage(source: ImageSource.gallery);
-    if (photo == null) return;
-    await _stopLive();
-    await _recognize(photo.path);
+  void _resumeReading() {
+    if (_reading) return;
+    _reading = true;
+    _forming = false;
+    _ambiguous = false;
+    final camera = _camera;
+    if (camera != null) unawaited(_queue(() => _startStream(camera)));
   }
 
-  /// Shows [path] in place of the viewfinder and reads it on the device.
-  Future<void> _recognize(String path) async {
-    _image.replace(path);
-    if (!mounted) {
-      _image.clear();
-      return;
-    }
-    final scan = ++_scan;
-    final recognizer = ref.read(scanTextRecognizerProvider);
+  /// Clears the number and bank and goes back to reading.
+  void _scanAgain() {
+    _focus.unfocus();
+    _number.clear();
     setState(() {
-      _recognizing = true;
-      _candidates = null;
-      _problem = null;
+      _source = _Source.none;
+      _bankText = const [];
+      _changeRecipient(() => _bank = null);
+      _resumeReading();
     });
-    ScanCandidates? candidates;
-    String? problem;
+  }
+
+  // ── Field, banks and lookup ───────────────────────────────────────────
+
+  void _fill(String number, List<String> bankText, _Source source) {
+    _pauseReading();
+    _number.value = TextEditingValue(
+      text: AccountNumberGroupingFormatter.group(number),
+      selection: TextSelection.collapsed(
+        offset: AccountNumberGroupingFormatter.group(number).length,
+      ),
+    );
+    setState(() {
+      _source = source;
+      _bankText = bankText;
+      _changeRecipient(() => _bank = null);
+      _maybeAutoVerify();
+    });
+  }
+
+  /// Focusing the field stops live reading at once, so a late frame never
+  /// overwrites what the customer types.
+  void _onFocus() {
+    if (_focus.hasFocus && _reading) setState(_pauseReading);
+  }
+
+  void _onTyped(String text) {
+    final digits = accountDigits(text);
+    setState(() {
+      if (digits.isEmpty && _cameraState == _Camera.ready) {
+        // Clearing the field hands it back to the camera.
+        _source = _Source.none;
+        _bankText = const [];
+        _changeRecipient(() => _bank = null);
+        _focus.unfocus();
+        _resumeReading();
+        return;
+      }
+      if (_source != _Source.typed) {
+        // Edited by hand: the printed bank text no longer describes it.
+        _source = _Source.typed;
+        _bankText = const [];
+      }
+      _changeRecipient(() => _bank = null);
+      if (_tenDigits.hasMatch(digits)) _maybeAutoVerify();
+    });
+  }
+
+  /// Any change to the number or bank discards a lookup and its result.
+  void _changeRecipient(VoidCallback change) {
+    _lookupToken?.cancel();
+    _lookupToken = null;
+    _lookup++;
+    change();
+    _verifying = false;
+    _verifyError = null;
+  }
+
+  String get _digits => accountDigits(_number.text);
+
+  ScanBankSuggestions get _suggestions =>
+      suggestScanBanks(_digits, _bankText, _sendableBanks(watch: false));
+
+  /// Looks the recipient up without a tap when the printed text named the
+  /// bank and its check digit agrees. Name enquiry only reads; Continue
+  /// still waits for the customer.
+  void _maybeAutoVerify() {
+    final sure = _suggestions.sure;
+    final digits = _digits;
+    if (sure == null || _bank != null || _verifying) return;
+    final key = '$digits|${sure.code}';
+    if (_autoTried == key) return;
+    _autoTried = key;
+    unawaited(_choose(sure));
+  }
+
+  Future<void> _choose(CommercialBank bank) async {
+    final number = _digits;
+    if (!_tenDigits.hasMatch(number)) return;
+    _focus.unfocus();
+    setState(() => _changeRecipient(() => _bank = bank));
+    if (bank.isBoctrust && _ownNumbers.contains(number)) {
+      setState(
+        () => _verifyError =
+            'This is your own account. Choose a different recipient.',
+      );
+      return;
+    }
+    final lookup = _lookup;
+    final token = _lookupToken = CancelToken();
+    setState(() => _verifying = true);
+    final result = await lookUpAccountName(
+      ref,
+      bankCode: bank.code,
+      accountNumber: number,
+      cancelToken: token,
+    );
+    if (!mounted || lookup != _lookup) return;
+    _lookupToken = null;
+    final name = result.name;
+    setState(() {
+      _verifying = false;
+      _verifyError = name == null
+          ? result.error ?? "We couldn't confirm this account."
+          : null;
+    });
+    if (name == null) {
+      HapticFeedback.heavyImpact();
+      return;
+    }
+    final recipient = ResolvedRecipient(
+      bankCode: bank.code,
+      bankName: bank.name,
+      accountNumber: number,
+      name: name,
+    );
+    final go = await confirmScannedRecipient(context, recipient);
+    if (!mounted || lookup != _lookup) return;
+    if (!go) {
+      // Back to the bank choice with the number kept.
+      setState(() => _changeRecipient(() => _bank = null));
+      return;
+    }
+    _torchOff();
+    widget.onSend(
+      bank.isBoctrust ? AppRoutes.sendBeneficiary : AppRoutes.sendOtherBank,
+      number,
+      bank.isBoctrust ? null : bank.code,
+      name,
+    );
+  }
+
+  Future<void> _pickBank() async {
+    final banks = _sendableBanks(watch: false);
+    if (banks.isEmpty) return;
+    _focus.unfocus();
+    final picked = await showBankPicker(context, banks);
+    if (picked != null && mounted) await _choose(picked);
+  }
+
+  Future<void> _pickPhoto() async {
+    if (_picking) return;
+    setState(() {
+      _picking = true;
+      _pauseReading();
+    });
     try {
-      candidates = extractScanCandidates(await recognizer.recognize(path));
+      final photo = await ImagePicker().pickImage(source: ImageSource.gallery);
+      if (photo == null || !mounted) return;
+      final read = withoutContradictions(
+        await readScanFile(ref.read(scanTextRecognizerProvider), photo.path),
+        _sendableBanks(watch: false),
+      );
+      if (!mounted) return;
+      final pick = pickScannedNumber(read);
+      var number = pick.number;
+      if (number == null && pick.ambiguous) {
+        number = await chooseScannedNumber(context, read.accountNumbers);
+      }
+      if (!mounted) return;
+      if (number == null) {
+        if (!pick.ambiguous) {
+          _say("We couldn't find a 10-digit account number in that photo.");
+        }
+        return;
+      }
+      _fill(number, read.bankTextLines, _Source.photo);
     } on ScanRecognitionFailure catch (failure) {
-      problem = failure.message;
-    } catch (_) {
-      // Anything else still lifts the overlay, with the generic message.
+      _say(failure.message);
+    } finally {
+      if (mounted) {
+        setState(() {
+          _picking = false;
+          if (_digits.isEmpty && _cameraState == _Camera.ready) {
+            _resumeReading();
+          }
+        });
+      }
     }
-    if (!mounted || scan != _scan) return;
-    setState(() {
-      _recognizing = false;
-      _candidates = candidates;
-      _problem = problem;
-    });
   }
 
-  /// Reviews a typed number against the full bank list, without the photo's
-  /// text.
-  void _enterNumber() {
-    unawaited(_stopLive());
-    setState(() {
-      _candidates = const ScanCandidates(accountNumbers: [], bankTextLines: []);
-      _problem = null;
-    });
-  }
-
-  /// Drops the photo and returns to the live viewfinder.
-  void _retake() {
-    _scan++;
-    _image.clear();
-    setState(() {
-      _recognizing = false;
-      _candidates = null;
-      _problem = null;
-      _forming = false;
-    });
-    unawaited(_resumeLive());
-  }
-
-  Future<void> _resumeLive() async {
-    final camera = _camera;
-    if (camera == null || !camera.value.isInitialized) return;
-    try {
-      if (camera.value.isPreviewPaused) await camera.resumePreview();
-    } on CameraException {
-      // Reading below still restarts.
-    }
-    if (mounted) await _startLive();
+  void _torchOff() {
+    if (!_torch) return;
+    _torch = false;
+    unawaited(_camera?.setFlashMode(FlashMode.off).catchError((Object _) {}));
   }
 
   void _exit() {
     _scan++;
-    _image.clear();
+    _torchOff();
     widget.onExit();
   }
 
-  static int _previewWidth(BuildContext context) {
-    final media = MediaQuery.of(context);
-    return (media.size.width * media.devicePixelRatio).round();
-  }
+  // ── Data ──────────────────────────────────────────────────────────────
+
+  bool _available(FeatureCapability capability, {bool watch = true}) =>
+      (watch
+              ? ref.watch(featureAvailabilityProvider(capability))
+              : ref.read(featureAvailabilityProvider(capability)))
+          .isAvailable;
+
+  List<CommercialBank> _sendableBanks({bool watch = true}) => scanToPayBanks(
+    canBoctrust: _available(FeatureCapability.boctrustTransfers, watch: watch),
+    canInterbank: _available(
+      FeatureCapability.interbankTransfers,
+      watch: watch,
+    ),
+    fetched:
+        (watch
+                ? ref.watch(interbankBanksProvider)
+                : ref.read(interbankBanksProvider))
+            .data ??
+        const [],
+  );
+
+  Set<String> get _ownNumbers => {
+    for (final account
+        in ref.read(customerBankAccountsProvider).data?.accounts ?? const [])
+      account.accountNumber,
+  };
 
   void _say(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  // ── Layout ────────────────────────────────────────────────────────────
+
+  /// The scan frame inside the camera area: wide and short, the shape of a
+  /// printed account line, centred a little above the middle.
+  static Rect _frameIn(Size area) {
+    final width = math.min(area.width - 48, 420.0);
+    final height = math.min(width * 0.56, area.height - 140);
+    final top = math.max(72.0, (area.height - height) / 2 - 12);
+    return Rect.fromLTWH((area.width - width) / 2, top, width, height);
+  }
+
+  /// [frame] (in a [screen]-sized cover-fit preview) as a part of the
+  /// upright camera image, with a margin so a line on the edge still counts.
+  ScanTextBox? _regionFor(Rect frame, Size screen) {
+    final preview = _camera?.value.previewSize;
+    if (preview == null) return null;
+    // previewSize is landscape; the page is portrait.
+    final image = Size(preview.height, preview.width);
+    final scale = math.max(
+      screen.width / image.width,
+      screen.height / image.height,
+    );
+    final shown = image * scale;
+    final dx = (screen.width - shown.width) / 2;
+    final dy = (screen.height - shown.height) / 2;
+    const margin = 0.06;
+    final left = ((frame.left - dx) / shown.width - margin).clamp(0.0, 1.0);
+    final top = ((frame.top - dy) / shown.height - margin).clamp(0.0, 1.0);
+    final right = ((frame.right - dx) / shown.width + margin).clamp(0.0, 1.0);
+    final bottom = ((frame.bottom - dy) / shown.height + margin).clamp(
+      0.0,
+      1.0,
+    );
+    return ScanTextBox(
+      left: left,
+      top: top,
+      width: right - left,
+      height: bottom - top,
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final photo = _image.path;
-    final liveResult = photo == null ? _candidates : null;
-    return Scaffold(
-      backgroundColor: Colors.black,
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          if (photo == null)
-            _viewfinder()
-          else
-            Image.file(
-              File(photo),
-              // Display only: decoding at screen size keeps a 50 MP photo
-              // from doubling memory while OCR reads the original file.
-              cacheWidth: _previewWidth(context),
-              fit: BoxFit.contain,
-              errorBuilder: (_, _, _) => const SizedBox.shrink(),
-            ),
-          SafeArea(
-            child: Column(
-              children: [
-                _topBar(),
-                if ((photo == null && liveResult == null) || _recognizing)
-                  const Spacer(),
-                if (photo == null && liveResult == null)
-                  _controls()
-                else if (!_recognizing)
-                  // Scrolls when the keyboard leaves too little room.
-                  Expanded(
-                    child: Align(
-                      alignment: Alignment.bottomCenter,
-                      child: SingleChildScrollView(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: liveResult == null
-                              ? _still()
-                              : [_result(liveResult)],
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          if (_recognizing)
-            const ColoredBox(
-              color: Color(0x88000000),
-              child: Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    CircularProgressIndicator(color: Colors.white),
-                    SizedBox(height: BocSpace.sm),
-                    Text(
-                      'Reading the photo…',
-                      style: TextStyle(color: Colors.white),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-
-  /// Retake and Choose another over the photo, then what was read from it.
-  List<Widget> _still() {
-    final candidates = _candidates;
-    return [
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: BocSpace.md),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    final screen = MediaQuery.sizeOf(context);
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: kOverlayDark(statusColor: Colors.transparent),
+      child: Scaffold(
+        backgroundColor: const Color(0xFF0B121B),
+        body: Stack(
+          fit: StackFit.expand,
           children: [
-            TextButton.icon(
-              style: TextButton.styleFrom(foregroundColor: Colors.white),
-              onPressed: _retake,
-              icon: const Icon(IconsaxPlusLinear.camera),
-              label: const Text('Retake'),
-            ),
-            TextButton.icon(
-              style: TextButton.styleFrom(foregroundColor: Colors.white),
-              onPressed: _pickFromGallery,
-              icon: const Icon(IconsaxPlusLinear.gallery),
-              label: const Text('Choose another'),
+            _preview(screen),
+            Column(
+              children: [
+                Expanded(
+                  child: LayoutBuilder(
+                    builder: (context, box) =>
+                        _cameraArea(Size(box.maxWidth, box.maxHeight), screen),
+                  ),
+                ),
+                _panel(),
+              ],
             ),
           ],
         ),
       ),
-      const SizedBox(height: BocSpace.xs),
-      if (candidates != null)
-        _result(candidates)
-      else
-        _message(_problem ?? ScanRecognitionFailure.unreadable),
-    ];
+    );
   }
 
-  Widget _message(String message) => Material(
-    color: Theme.of(context).cardColor,
-    borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+  Widget _preview(Size screen) {
+    final camera = _camera;
+    if (_cameraState != _Camera.ready || camera == null) {
+      return const SizedBox.shrink();
+    }
+    final size = camera.value.previewSize;
+    if (size == null) return CameraPreview(camera);
+    return ClipRect(
+      child: OverflowBox(
+        maxWidth: double.infinity,
+        maxHeight: double.infinity,
+        child: FittedBox(
+          fit: BoxFit.cover,
+          child: SizedBox(
+            width: size.height,
+            height: size.width,
+            child: CameraPreview(camera),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _cameraArea(Size area, Size screen) {
+    final live = _cameraState == _Camera.ready && _camera != null;
+    final frame = _frameIn(area);
+    if (live) {
+      final region = _regionFor(frame, screen);
+      if (region != _region) _region = region;
+    }
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        if (live)
+          CustomPaint(
+            painter: ScanFramePainter(
+              frame: frame,
+              locked: _source == _Source.scan,
+              scanning: _reading && !_liveOff,
+              sweep: _sweep,
+              scrim: BocColors.scrim,
+              accent: BocColors.goldLight,
+              lockedAccent: BocSemanticColors.dark.success,
+            ),
+          )
+        else
+          Padding(
+            padding: const EdgeInsets.only(top: 64),
+            child: _cameraMessage(),
+          ),
+        if (live)
+          Positioned(
+            left: BocSpace.lg,
+            right: BocSpace.lg,
+            top: frame.bottom + BocSpace.md,
+            child: Center(child: _hint()),
+          ),
+        Positioned(left: 0, right: 0, top: 0, child: _topBar(live)),
+      ],
+    );
+  }
+
+  Widget _hint() {
+    if (_liveOff) {
+      return const ScanHintPill(
+        text:
+            'Live reading is off on this device. Type the number or '
+            'choose a photo.',
+        icon: IconsaxPlusLinear.info_circle,
+      );
+    }
+    if (_source == _Source.scan) {
+      return ScanHintPill(
+        text: 'Account number read',
+        icon: IconsaxPlusBold.tick_circle,
+        tone: BocSemanticColors.dark.success,
+      );
+    }
+    if (!_reading) {
+      return const ScanHintPill(
+        text: 'Scanning paused',
+        icon: IconsaxPlusLinear.pause_circle,
+      );
+    }
+    if (_ambiguous) {
+      return ScanHintPill(
+        text: 'More than one number in view. Move closer to one.',
+        icon: IconsaxPlusLinear.danger,
+        tone: BocSemanticColors.dark.warning,
+      );
+    }
+    if (_forming) {
+      return const ScanHintPill(
+        text: 'Hold steady…',
+        icon: IconsaxPlusLinear.scan,
+        tone: BocColors.goldLight,
+      );
+    }
+    return const ScanHintPill(text: 'Fit the account number inside the frame');
+  }
+
+  Widget _cameraMessage() => switch (_cameraState) {
+    _Camera.starting || _Camera.ready => const Center(
+      child: SizedBox.square(
+        dimension: 28,
+        child: CircularProgressIndicator(
+          strokeWidth: 2.5,
+          color: BocColors.goldLight,
+        ),
+      ),
+    ),
+    _Camera.askable => ScanCameraMessage(
+      icon: IconsaxPlusLinear.camera,
+      title: 'Scan an account number in seconds',
+      message:
+          "Point your camera at printed account details and we'll read the "
+          'number for you. Nothing leaves your phone.',
+      actionLabel: 'Allow camera',
+      onAction: () => _openCamera(ask: true),
+    ),
+    _Camera.blocked => const ScanCameraMessage(
+      icon: IconsaxPlusLinear.camera_slash,
+      title: 'Camera access is off',
+      message:
+          'Turn on Camera for BOCTRUST in Settings, or type the number '
+          'below.',
+      actionLabel: 'Open Settings',
+      onAction: openScanCameraSettings,
+    ),
+    _Camera.unavailable => const ScanCameraMessage(
+      icon: IconsaxPlusLinear.camera_slash,
+      title: 'Camera unavailable',
+      message: 'Type the account number below, or choose a photo of it.',
+    ),
+  };
+
+  Widget _topBar(bool live) => SafeArea(
+    bottom: false,
     child: Padding(
-      padding: const EdgeInsets.all(BocSpace.lg),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      padding: const EdgeInsets.symmetric(
+        horizontal: BocSpace.sm,
+        vertical: BocSpace.xs,
+      ),
+      child: Row(
         children: [
-          Text(message, style: Theme.of(context).textTheme.bodyLarge),
-          const SizedBox(height: BocSpace.md),
-          SecondaryButton(label: 'Enter number', onPressed: _enterNumber),
+          ScanBarButton(
+            icon: IconsaxPlusLinear.arrow_left_2,
+            tooltip: 'Back',
+            onPressed: _exit,
+          ),
+          const Expanded(
+            child: Text(
+              'Scan to pay',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          ScanBarButton(
+            icon: _torch ? IconsaxPlusBold.flash_1 : IconsaxPlusLinear.flash_1,
+            tooltip: _torch ? 'Turn torch off' : 'Turn torch on',
+            active: _torch,
+            onPressed: live ? _toggleTorch : null,
+          ),
+          const SizedBox(width: BocSpace.xs),
+          ScanBarButton(
+            icon: IconsaxPlusLinear.gallery,
+            tooltip: 'Choose a photo',
+            busy: _picking,
+            onPressed: _pickPhoto,
+          ),
         ],
       ),
     ),
   );
 
-  Widget _topBar() => Padding(
-    padding: const EdgeInsets.symmetric(
-      horizontal: BocSpace.xs,
-      vertical: BocSpace.xxs,
-    ),
-    child: Row(
-      children: [
-        IconButton(
-          tooltip: 'Back',
-          onPressed: _exit,
-          icon: const Icon(IconsaxPlusLinear.arrow_left_2, color: Colors.white),
-        ),
-        const Expanded(
-          child: Text(
-            'Scan to pay',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 18,
-              fontWeight: FontWeight.w600,
+  Widget _panel() {
+    final c = context.bocColors;
+    final theme = Theme.of(context);
+    final digits = _digits;
+    final complete = _tenDigits.hasMatch(digits);
+    final banksState = ref.watch(interbankBanksProvider);
+    final banks = _sendableBanks();
+    final suggestions = suggestScanBanks(digits, _bankText, banks);
+    final shown = suggestions.banks.take(8).toList();
+    final available = ref
+        .watch(customerBankAccountsProvider)
+        .data
+        ?.activeFlexAccount
+        ?.availableBalance;
+    final bank = _bank;
+    final canInterbank = _available(FeatureCapability.interbankTransfers);
+
+    return Material(
+      color: theme.cardColor,
+      borderRadius: const BorderRadius.vertical(
+        top: Radius.circular(BocRadius.lg),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: SafeArea(
+        top: false,
+        child: AnimatedSize(
+          duration: BocMotion.normal,
+          curve: BocMotion.curve,
+          alignment: Alignment.topCenter,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              BocSpace.lg,
+              BocSpace.md,
+              BocSpace.lg,
+              BocSpace.md,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Text(
+                      'Account number',
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        color: c.textTertiary,
+                      ),
+                    ),
+                    const Spacer(),
+                    _readingState(),
+                  ],
+                ),
+                const SizedBox(height: BocSpace.xs),
+                _numberField(),
+                const SizedBox(height: BocSpace.sm),
+                if (!complete)
+                  Text(
+                    digits.isEmpty
+                        ? 'Scan it, or tap above to type it.'
+                        : '${10 - digits.length} more '
+                              '${10 - digits.length == 1 ? 'digit' : 'digits'}',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: c.textHint,
+                    ),
+                  )
+                else if (banksState.isError && banks.isEmpty)
+                  ApiStateCard(
+                    title: 'Banks unavailable',
+                    message: banksState.message ?? 'We could not load banks.',
+                    tone: ApiStateTone.error,
+                    actionLabel: canInterbank ? 'Retry' : null,
+                    onAction: canInterbank
+                        ? ref.read(interbankBanksProvider.notifier).load
+                        : null,
+                  )
+                else if (banks.isEmpty && banksState.isLoading)
+                  _note(IconsaxPlusLinear.bank, 'Loading banks…')
+                else if (banks.isEmpty)
+                  const FieldError(kNoScanBanks)
+                else ...[
+                  Text(
+                    _verifying && bank != null
+                        ? 'Checking with ${bank.name}…'
+                        : suggestions.sure != null && bank == null
+                        ? 'Bank found on the scan'
+                        : 'Which bank is it?',
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: BocSpace.xs),
+                  SizedBox(
+                    height: 44,
+                    child: ListView(
+                      scrollDirection: Axis.horizontal,
+                      clipBehavior: Clip.none,
+                      children: [
+                        for (final b in {?bank, ...shown})
+                          Padding(
+                            padding: const EdgeInsets.only(right: BocSpace.xs),
+                            child: ScanBankChip(
+                              label: b.name,
+                              selected: b == bank,
+                              busy: b == bank && _verifying,
+                              onTap: _verifying ? null : () => _choose(b),
+                            ),
+                          ),
+                        ScanBankChip(
+                          label: 'Other banks',
+                          icon: IconsaxPlusLinear.search_normal_1,
+                          onTap: _verifying ? null : _pickBank,
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (_verifyError case final error?) ...[
+                    const SizedBox(height: BocSpace.sm),
+                    FieldError(error),
+                  ],
+                ],
+                const SizedBox(height: BocSpace.md),
+                Divider(height: 1, color: c.border),
+                const SizedBox(height: BocSpace.sm),
+                _balance(available),
+              ],
             ),
           ),
         ),
-        const SizedBox(width: 48),
-      ],
-    ),
-  );
+      ),
+    );
+  }
 
-  Widget _viewfinder() {
-    final camera = _camera;
-    if (_cameraState == _CameraState.ready && camera != null) {
-      final size = camera.value.previewSize;
-      return Stack(
-        fit: StackFit.expand,
+  Widget _readingState() {
+    final c = context.bocColors;
+    if (_reading && _cameraState == _Camera.ready && !_liveOff) {
+      return Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          if (size != null)
-            FittedBox(
-              fit: BoxFit.cover,
-              child: SizedBox(
-                width: size.height,
-                height: size.width,
-                child: CameraPreview(camera),
+          FadeTransition(
+            opacity: _sweep,
+            child: const DecoratedBox(
+              decoration: BoxDecoration(
+                color: BocColors.gold,
+                shape: BoxShape.circle,
               ),
-            )
-          else
-            CameraPreview(camera),
-          // Leaves room for the top bar and the shutter row.
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              BocSpace.lg,
-              96,
-              BocSpace.lg,
-              160,
+              child: SizedBox.square(dimension: 8),
             ),
-            child: Column(
-              children: [
-                Expanded(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      border: Border.all(color: Colors.white, width: 2),
-                      borderRadius: BorderRadius.circular(BocRadius.md),
-                    ),
-                    child: const SizedBox.expand(),
-                  ),
-                ),
-                const SizedBox(height: BocSpace.sm),
-                Text(
-                  _forming
-                      ? 'Hold steady…'
-                      : 'Point at the account number and bank name',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: Colors.white),
-                ),
-              ],
+          ),
+          const SizedBox(width: 6),
+          Text(
+            'Scanning',
+            style: TextStyle(
+              color: c.goldStrong,
+              fontSize: 12.5,
+              fontWeight: FontWeight.w700,
             ),
           ),
         ],
       );
     }
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(BocSpace.lg),
-        child: switch (_cameraState) {
-          _CameraState.starting => const CircularProgressIndicator(
-            color: Colors.white,
-          ),
-          _CameraState.denied => Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(
-                IconsaxPlusLinear.camera_slash,
-                color: Colors.white,
-                size: 40,
+    if (_cameraState != _Camera.ready || _liveOff) {
+      return const SizedBox(height: 32);
+    }
+    return TextButton.icon(
+      style: TextButton.styleFrom(
+        visualDensity: VisualDensity.compact,
+        minimumSize: const Size(0, 32),
+        padding: const EdgeInsets.symmetric(horizontal: BocSpace.xs),
+      ),
+      onPressed: _scanAgain,
+      icon: const Icon(IconsaxPlusLinear.scan, size: 16),
+      label: const Text('Scan again'),
+    );
+  }
+
+  Widget _numberField() {
+    final c = context.bocColors;
+    final style = Theme.of(context).textTheme.headlineSmall
+        ?.copyWith(
+          fontWeight: FontWeight.w700,
+          letterSpacing: 1.5,
+          color: c.textPrimary,
+        )
+        .figures;
+    return TextField(
+      controller: _number,
+      focusNode: _focus,
+      keyboardType: TextInputType.number,
+      textInputAction: TextInputAction.done,
+      style: style,
+      inputFormatters: const [AccountNumberGroupingFormatter()],
+      onChanged: _onTyped,
+      onTapOutside: (_) => _focus.unfocus(),
+      decoration: InputDecoration(
+        hintText: '0000 000 000',
+        hintStyle: style?.copyWith(color: c.textDisabled),
+        filled: true,
+        fillColor: c.surfaceMuted,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: BocSpace.md,
+          vertical: BocSpace.md,
+        ),
+        prefixIcon: Icon(IconsaxPlusLinear.card, color: c.textTertiary),
+        suffixIcon: _number.text.isEmpty
+            ? null
+            : IconButton(
+                tooltip: 'Clear',
+                onPressed: () {
+                  _number.clear();
+                  _onTyped('');
+                },
+                icon: Icon(IconsaxPlusBold.close_circle, color: c.textHint),
               ),
-              const SizedBox(height: BocSpace.sm),
-              const Text(
-                'Camera access is off. Allow it in Settings, or choose a '
-                'photo from your gallery.',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.white),
-              ),
-              const SizedBox(height: BocSpace.md),
-              OutlinedButton(
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: Colors.white,
-                  side: const BorderSide(color: Colors.white),
-                ),
-                onPressed: openAppSettings,
-                child: const Text('Open Settings'),
-              ),
-            ],
-          ),
-          _ => const Text(
-            'The camera is not available. Choose a photo from your gallery.',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: Colors.white),
-          ),
-        },
       ),
     );
   }
 
-  Widget _controls() => Padding(
-    padding: const EdgeInsets.fromLTRB(
-      BocSpace.lg,
-      0,
-      BocSpace.lg,
-      BocSpace.lg,
-    ),
-    child: Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+  Widget _note(IconData icon, String text) {
+    final c = context.bocColors;
+    return Row(
       children: [
-        _RoundButton(
-          tooltip: 'Choose a photo',
-          icon: IconsaxPlusLinear.gallery,
-          isLoading: _recognizing,
-          onPressed: _recognizing ? null : _pickFromGallery,
+        Icon(icon, size: 16, color: c.textTertiary),
+        const SizedBox(width: BocSpace.xs),
+        Expanded(
+          child: Text(
+            text,
+            style: Theme.of(
+              context,
+            ).textTheme.bodySmall?.copyWith(color: c.textTertiary),
+          ),
         ),
-        Semantics(
-          button: true,
-          label: 'Take photo',
-          child: GestureDetector(
-            onTap: _cameraState == _CameraState.ready && !_recognizing
-                ? _capture
-                : null,
-            child: Container(
-              width: 76,
-              height: 76,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(color: Colors.white, width: 4),
-              ),
-              padding: const EdgeInsets.all(5),
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: _cameraState == _CameraState.ready
-                      ? Colors.white
-                      : Colors.white38,
-                ),
-              ),
+      ],
+    );
+  }
+
+  Widget _balance(String? available) {
+    final c = context.bocColors;
+    final text = Theme.of(context).textTheme;
+    return Row(
+      children: [
+        DecoratedBox(
+          decoration: BoxDecoration(
+            color: c.goldPale,
+            borderRadius: BorderRadius.circular(BocRadius.sm),
+          ),
+          child: SizedBox.square(
+            dimension: 36,
+            child: Icon(
+              IconsaxPlusLinear.wallet_3,
+              size: 18,
+              color: c.goldStrong,
             ),
           ),
         ),
-        const SizedBox(width: 56),
+        const SizedBox(width: BocSpace.sm),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Paying from BocFlex',
+                style: text.bodySmall?.copyWith(color: c.textTertiary),
+              ),
+              Text(
+                formatApiAmount(available, currency: 'NGN') ?? '—',
+                style: text.titleSmall
+                    ?.copyWith(fontWeight: FontWeight.w700)
+                    .figures,
+              ),
+            ],
+          ),
+        ),
       ],
-    ),
-  );
-
-  bool _available(FeatureCapability capability) =>
-      ref.watch(featureAvailabilityProvider(capability)).isAvailable;
-
-  Widget _result(ScanCandidates candidates) {
-    final canBoctrust = _available(FeatureCapability.boctrustTransfers);
-    final canInterbank = _available(FeatureCapability.interbankTransfers);
-    final banksState = ref.watch(interbankBanksProvider);
-    final banks = scanToPayBanks(
-      canBoctrust: canBoctrust,
-      canInterbank: canInterbank,
-      fetched: banksState.data ?? const [],
-    );
-    return ScannedAccountResult(
-      numbers: candidates.accountNumbers,
-      bankMatch: matchScanBanks(candidates.bankTextLines, banks),
-      banks: banks,
-      loading: canInterbank && banksState.isLoading,
-      errorMessage: canInterbank && banksState.isError
-          ? banksState.message ?? 'We could not load banks.'
-          : null,
-      onRetry: canInterbank
-          ? ref.read(interbankBanksProvider.notifier).load
-          : null,
-      onCheck: (bank, number) => checkScannedAccount(ref, bank, number),
-      onSend: (route, number, bankCode) {
-        _retake();
-        widget.onSend(route, number, bankCode);
-      },
-      onScanAgain: _retake,
     );
   }
 }
@@ -731,272 +1140,3 @@ List<CommercialBank> scanToPayBanks({
     for (final bank in fetched)
       if (!bank.isBoctrust) bank,
 ];
-
-final _tenDigits = RegExp(r'^\d{10}$');
-
-/// Checks a scanned recipient by its bank code. BOCTRUST uses the same
-/// customer name enquiry; only its transfer goes through the intrabank flow.
-Future<({String? name, String? error})> checkScannedAccount(
-  WidgetRef ref,
-  CommercialBank bank,
-  String number,
-) => lookUpAccountName(ref, bankCode: bank.code, accountNumber: number);
-
-/// The review of what a scan read. The number is prefilled only when one was
-/// found, and the bank only when [bankMatch] is unique; the customer confirms
-/// or changes both, then checks the account. Continue routes only the exact
-/// number and bank that check named.
-class ScannedAccountResult extends StatefulWidget {
-  const ScannedAccountResult({
-    required this.numbers,
-    required this.bankMatch,
-    required this.banks,
-    required this.loading,
-    required this.onCheck,
-    required this.onSend,
-    required this.onScanAgain,
-    this.errorMessage,
-    this.onRetry,
-    super.key,
-  });
-
-  /// The distinct ten-digit numbers read; empty when typing one in.
-  final List<String> numbers;
-  final BankMatch bankMatch;
-  final List<CommercialBank> banks;
-  final bool loading;
-  final String? errorMessage;
-  final VoidCallback? onRetry;
-  final Future<({String? name, String? error})> Function(
-    CommercialBank bank,
-    String number,
-  )
-  onCheck;
-  final void Function(String route, String number, String? bankCode) onSend;
-  final VoidCallback onScanAgain;
-
-  @override
-  State<ScannedAccountResult> createState() => _ScannedAccountResultState();
-}
-
-class _ScannedAccountResultState extends State<ScannedAccountResult> {
-  late final _number = TextEditingController(
-    text: widget.numbers.length == 1 ? widget.numbers.single : '',
-  );
-  CommercialBank? _bank;
-  bool _bankPicked = false;
-
-  /// Bumped by every edit, so a reply for an earlier pair is ignored.
-  int _lookup = 0;
-  bool _checking = false;
-  String? _error;
-  ({String code, String number, String name})? _verified;
-
-  @override
-  void initState() {
-    super.initState();
-    _bank = _proposed(widget.bankMatch);
-  }
-
-  /// Banks that load after the scan can still settle the proposal, until the
-  /// customer picks one themselves.
-  @override
-  void didUpdateWidget(ScannedAccountResult old) {
-    super.didUpdateWidget(old);
-    if (!_bankPicked && widget.bankMatch != old.bankMatch) {
-      _bank = _proposed(widget.bankMatch);
-      _clearCheck();
-    }
-  }
-
-  @override
-  void dispose() {
-    _number.dispose();
-    super.dispose();
-  }
-
-  static CommercialBank? _proposed(BankMatch match) =>
-      match.status == BankMatchStatus.unique ? match.candidates.first : null;
-
-  /// Any change to the pair discards its check and a late reply.
-  void _clearCheck() {
-    _lookup++;
-    _checking = false;
-    _error = null;
-    _verified = null;
-  }
-
-  void _change(VoidCallback change) => setState(() {
-    change();
-    _clearCheck();
-  });
-
-  void _pickBank(CommercialBank bank) => _change(() {
-    _bank = bank;
-    _bankPicked = true;
-  });
-
-  Future<void> _check() async {
-    final bank = _bank;
-    final number = _number.text.trim();
-    if (bank == null || !_tenDigits.hasMatch(number) || _checking) return;
-    final lookup = ++_lookup;
-    setState(() {
-      _checking = true;
-      _error = null;
-    });
-    final result = await widget.onCheck(bank, number);
-    if (!mounted || lookup != _lookup) return;
-    final name = result.name;
-    setState(() {
-      _checking = false;
-      _verified = name == null
-          ? null
-          : (code: bank.code, number: number, name: name);
-      _error = result.error;
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final bank = _bank;
-    final number = _number.text.trim();
-    final verified = _verified;
-    final confirmed =
-        verified != null &&
-        bank != null &&
-        verified.code == bank.code &&
-        verified.number == number;
-    final ambiguous = widget.bankMatch.status == BankMatchStatus.ambiguous;
-    return Material(
-      color: Theme.of(context).cardColor,
-      borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-      child: Padding(
-        padding: const EdgeInsets.all(BocSpace.lg),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            AppTextField(
-              label: 'Account number',
-              controller: _number,
-              hintText: '10 digits',
-              keyboardType: TextInputType.number,
-              inputFormatters: bankAccountNumberInputFormatters(),
-              onChanged: (_) => _change(() {}),
-            ),
-            if (widget.numbers.length > 1) ...[
-              const SizedBox(height: BocSpace.xs),
-              BocChoiceChips<String>(
-                options: [for (final n in widget.numbers) (value: n, label: n)],
-                selected: {number},
-                onChanged: (picked) =>
-                    _change(() => _number.text = picked.single),
-              ),
-            ],
-            const SizedBox(height: BocSpace.md),
-            if (ambiguous) ...[
-              BocChoiceChips<CommercialBank>(
-                options: [
-                  for (final b in widget.bankMatch.candidates)
-                    (value: b, label: b.name),
-                ],
-                selected: {?bank},
-                onChanged: (picked) => _pickBank(picked.single),
-              ),
-              const SizedBox(height: BocSpace.xs),
-            ],
-            BankSelectorTile(
-              bank: bank,
-              banks: widget.banks,
-              loading: widget.loading,
-              onSelected: _pickBank,
-            ),
-            if (widget.banks.isEmpty &&
-                !widget.loading &&
-                widget.errorMessage == null) ...[
-              const SizedBox(height: BocSpace.sm),
-              const FieldError(kNoScanBanks),
-            ],
-            if (widget.errorMessage case final message?) ...[
-              const SizedBox(height: BocSpace.sm),
-              ApiStateCard(
-                title: 'Banks unavailable',
-                message: message,
-                tone: ApiStateTone.error,
-                actionLabel: widget.onRetry == null ? null : 'Retry',
-                onAction: widget.onRetry,
-              ),
-            ],
-            const SizedBox(height: BocSpace.sm),
-            if (confirmed)
-              ApiStateCard(
-                title: verified.name,
-                message: '${bank.name} · ${verified.number}',
-                tone: ApiStateTone.info,
-              )
-            else if (_error case final error?)
-              FieldError(error),
-            const SizedBox(height: BocSpace.md),
-            if (confirmed)
-              PrimaryButton(
-                label: 'Continue',
-                onPressed: () => widget.onSend(
-                  bank.isBoctrust
-                      ? AppRoutes.sendBeneficiary
-                      : AppRoutes.sendOtherBank,
-                  verified.number,
-                  bank.isBoctrust ? null : bank.code,
-                ),
-              )
-            else
-              PrimaryButton(
-                label: _error == null ? 'Check account' : 'Retry',
-                isLoading: _checking,
-                onPressed: bank != null && _tenDigits.hasMatch(number)
-                    ? _check
-                    : null,
-              ),
-            const SizedBox(height: BocSpace.sm),
-            BocTextButton(label: 'Scan again', onPressed: widget.onScanAgain),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _RoundButton extends StatelessWidget {
-  const _RoundButton({
-    required this.tooltip,
-    required this.icon,
-    required this.onPressed,
-    this.isLoading = false,
-  });
-
-  final String tooltip;
-  final IconData icon;
-  final VoidCallback? onPressed;
-  final bool isLoading;
-
-  @override
-  Widget build(BuildContext context) => IconButton.filled(
-    tooltip: tooltip,
-    iconSize: 26,
-    style: IconButton.styleFrom(
-      backgroundColor: Colors.white24,
-      foregroundColor: Colors.white,
-      fixedSize: const Size.square(56),
-    ),
-    onPressed: onPressed,
-    icon: isLoading
-        ? const SizedBox.square(
-            dimension: 20,
-            child: CircularProgressIndicator(
-              strokeWidth: 2,
-              color: Colors.white,
-            ),
-          )
-        : Icon(icon),
-  );
-}

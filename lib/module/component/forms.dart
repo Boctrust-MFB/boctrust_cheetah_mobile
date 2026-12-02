@@ -10,6 +10,7 @@ class AppTextField extends StatelessWidget {
     this.obscureText = false,
     this.maxLines = 1,
     this.onChanged,
+    this.onTap,
     this.validator,
     this.focusNode,
     this.enabled = true,
@@ -30,6 +31,7 @@ class AppTextField extends StatelessWidget {
   final bool obscureText;
   final int maxLines;
   final ValueChanged<String>? onChanged;
+  final VoidCallback? onTap;
   final String? Function(String?)? validator;
   final FocusNode? focusNode;
   final bool enabled;
@@ -78,6 +80,7 @@ class AppTextField extends StatelessWidget {
           obscureText: obscureText,
           maxLines: obscureText ? 1 : maxLines,
           onChanged: onChanged,
+          onTap: onTap,
           validator: validator,
           autovalidateMode: autovalidateMode,
           style: money ? valueStyle?.figures : valueStyle,

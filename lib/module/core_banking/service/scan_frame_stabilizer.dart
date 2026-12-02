@@ -4,8 +4,13 @@ import '../model/scan_text_models.dart';
 
 /// Accepts a scanned account number only once it repeats across recent
 /// camera frames, since OCR flickers individual digits from frame to frame.
+///
+/// Two agreeing reads out of the last three is enough: a flickered digit
+/// rarely repeats, a number the printed bank would reject never reaches
+/// here, and the bank's confirmed account name is checked before anything
+/// else happens.
 class ScanFrameStabilizer {
-  ScanFrameStabilizer({this.window = 5, this.required = 3});
+  ScanFrameStabilizer({this.window = 3, this.required = 2});
 
   /// How many recent frames are kept.
   final int window;
@@ -24,18 +29,24 @@ class ScanFrameStabilizer {
     }
 
     final stable = [
-      for (final entry in _counts().entries)
-        if (entry.value >= required) entry.key,
+      for (final MapEntry(key: number, value: count) in _counts().entries)
+        if (count >= required) number,
     ];
     if (stable.isEmpty) return null;
-    final lines = <String>{for (final f in _frames) ...f.bankTextLines};
     return ScanCandidates(
       accountNumbers: stable,
-      bankTextLines: lines.toList(),
+      bankTextLines: <String>{
+        for (final f in _frames) ...f.bankTextLines,
+      }.toList(),
+      labelledNumbers: {
+        for (final f in _frames)
+          for (final n in f.labelledNumbers)
+            if (stable.contains(n)) n,
+      },
     );
   }
 
-  /// True while a number is in the window but none has reached [required].
+  /// True while a number is in the window but none has held steady yet.
   bool get forming {
     final counts = _counts();
     return counts.isNotEmpty && counts.values.every((c) => c < required);

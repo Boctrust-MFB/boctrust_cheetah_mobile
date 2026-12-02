@@ -66,6 +66,7 @@ class ScanCandidates extends Equatable {
   const ScanCandidates({
     required this.accountNumbers,
     required this.bankTextLines,
+    this.labelledNumbers = const {},
   });
 
   /// Distinct ten-digit numbers in reading order.
@@ -74,8 +75,11 @@ class ScanCandidates extends Equatable {
   /// Every recognized line with its digit runs removed, empty lines dropped.
   final List<String> bankTextLines;
 
+  /// The numbers printed on, or right under, an "Account number" label.
+  final Set<String> labelledNumbers;
+
   @override
-  List<Object?> get props => [accountNumbers, bankTextLines];
+  List<Object?> get props => [accountNumbers, bankTextLines, labelledNumbers];
 }
 
 enum BankMatchStatus {

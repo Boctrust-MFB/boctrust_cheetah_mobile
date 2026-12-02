@@ -26,5 +26,25 @@ import flutter_local_notifications
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "ScanTextRecognizer") {
       ScanTextRecognizer.register(with: registrar.messenger())
     }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "ClipboardNumberProbe") {
+      let channel = FlutterMethodChannel(
+        name: "boctrust/clipboard",
+        binaryMessenger: registrar.messenger()
+      )
+      channel.setMethodCallHandler { call, result in
+        guard call.method == "hasNumber" else {
+          result(FlutterMethodNotImplemented)
+          return
+        }
+        UIPasteboard.general.detectPatterns(for: [.number]) { outcome in
+          switch outcome {
+          case .success(let patterns):
+            result(patterns.contains(.number))
+          case .failure:
+            result(false)
+          }
+        }
+      }
+    }
   }
 }

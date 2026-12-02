@@ -51,6 +51,10 @@ class BocColors {
   static const red = Color(0xFFC1443A);
   static const grey = Color(0xFF9AA3AC);
   static const greyPale = Color(0xFFEEEEEC);
+
+  /// Camera scrims: always dark, so these never follow the theme.
+  static const scrim = Color(0x99101924);
+  static const scrimStrong = Color(0xB3101924);
 }
 
 @immutable

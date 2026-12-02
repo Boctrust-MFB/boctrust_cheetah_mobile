@@ -1,7 +1,9 @@
 import 'dart:async';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
@@ -9,6 +11,7 @@ import '../../../app/feature_capability.dart';
 import '../../../app/theme.dart';
 import '../../../utils/input_formatters.dart';
 import '../../app_flow/app_ui.dart';
+import '../../home/provider/home_provider.dart';
 import '../model/beneficiary_models.dart';
 import '../model/core_money.dart';
 import '../model/interbank_models.dart';
@@ -24,6 +27,8 @@ import 'core_transfer_attempt_view.dart';
 enum _Step { recipient, amount, review }
 
 final _tenDigits = RegExp(r'^\d{10}$');
+final _clipboardNumber = RegExp(r'^[0-9]{10}$');
+const _clipboardChannel = MethodChannel('boctrust/clipboard');
 
 /// Sends money from BocFlex to an account at another bank or, with
 /// [InterbankTransferFlow.boctrust], to another BOCTRUST customer.
@@ -39,6 +44,7 @@ class InterbankTransferFlow extends ConsumerStatefulWidget {
     required this.onSectionSelected,
     this.initialAccountNumber,
     this.initialBankCode,
+    this.initialAccountName,
     super.key,
   }) : boctrust = false;
 
@@ -46,6 +52,7 @@ class InterbankTransferFlow extends ConsumerStatefulWidget {
     required this.onExit,
     required this.onSectionSelected,
     this.initialAccountNumber,
+    this.initialAccountName,
     super.key,
   }) : boctrust = true,
        initialBankCode = null;
@@ -59,6 +66,11 @@ class InterbankTransferFlow extends ConsumerStatefulWidget {
   /// Prefills the account number, e.g. one read from a photo.
   final String? initialAccountNumber;
   final String? initialBankCode;
+
+  /// The name name enquiry returned moments ago for [initialAccountNumber]
+  /// at [initialBankCode] (Scan to pay's Confirm recipient). With it, the
+  /// flow opens on the amount step instead of looking the account up again.
+  final String? initialAccountName;
 
   @override
   ConsumerState<InterbankTransferFlow> createState() =>
@@ -76,6 +88,8 @@ class _InterbankTransferFlowState extends ConsumerState<InterbankTransferFlow> {
   final _amount = TextEditingController();
   final _narration = TextEditingController();
   _Step _step = _Step.recipient;
+  bool _accountTouched = false;
+  bool _fromClipboard = false;
   CommercialBank? _bank;
   ResolvedRecipient? _recipient;
   bool _resolving = false;
@@ -103,6 +117,9 @@ class _InterbankTransferFlowState extends ConsumerState<InterbankTransferFlow> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
+      if (widget.initialAccountNumber == null) {
+        unawaited(_prefillFromClipboard());
+      }
       final banksLoad = ref
           .read(interbankBanksProvider.notifier)
           .ensureLoaded();
@@ -118,7 +135,9 @@ class _InterbankTransferFlowState extends ConsumerState<InterbankTransferFlow> {
         final boctrust = CommercialBank.boctrustIn(
           ref.read(interbankBanksProvider).data ?? const [],
         );
-        if (boctrust != null) _changeRecipient(() => _bank = boctrust);
+        if (boctrust != null && !_useConfirmed(boctrust)) {
+          _changeRecipient(() => _bank = boctrust);
+        }
         return;
       }
       final initialBankCode = widget.initialBankCode;
@@ -132,8 +151,96 @@ class _InterbankTransferFlowState extends ConsumerState<InterbankTransferFlow> {
                   (_canBoctrust || !bank.isBoctrust),
             )
             .firstOrNull;
-        if (initialBank != null) _changeRecipient(() => _bank = initialBank);
+        if (initialBank != null && !_useConfirmed(initialBank)) {
+          _changeRecipient(() => _bank = initialBank);
+        }
       }
+    });
+  }
+
+  /// Takes the recipient Scan to pay just confirmed and opens on the amount
+  /// step. False when there's no such recipient for [bank].
+  bool _useConfirmed(CommercialBank bank) {
+    final name = widget.initialAccountName;
+    final number = _account.text.trim();
+    if (name == null || !_tenDigits.hasMatch(number)) return false;
+    if (_toBoctrustFor(bank) && _ownNumbers.contains(number)) return false;
+    setState(() {
+      _bank = bank;
+      _recipient = ResolvedRecipient(
+        bankCode: bank.code,
+        bankName: bank.name,
+        accountNumber: number,
+        name: name,
+      );
+      _step = _Step.amount;
+      _touchAccount();
+    });
+    return true;
+  }
+
+  bool _toBoctrustFor(CommercialBank bank) =>
+      widget.boctrust || bank.isBoctrust;
+
+  /// iOS asks the customer before every clipboard read, so it is only read
+  /// when the system says the clipboard holds a number.
+  Future<bool> _clipboardMayHoldNumber() async {
+    if (defaultTargetPlatform != TargetPlatform.iOS) return true;
+    try {
+      return await _clipboardChannel.invokeMethod<bool>('hasNumber') ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Fills the untouched account field with a copied account number that
+  /// isn't the customer's own, without focusing it or choosing a bank.
+  Future<void> _prefillFromClipboard() async {
+    if (!await _clipboardMayHoldNumber()) return;
+    String? copied;
+    try {
+      copied = (await Clipboard.getData(Clipboard.kTextPlain))?.text?.trim();
+    } catch (_) {
+      return;
+    }
+    if (!mounted || copied == null || !_clipboardNumber.hasMatch(copied)) {
+      return;
+    }
+    await ref.read(customerBankAccountsProvider.notifier).ensureLoaded();
+    if (!mounted ||
+        _accountTouched ||
+        _account.text.isNotEmpty ||
+        _step != _Step.recipient) {
+      return;
+    }
+    final own = {
+      ..._ownNumbers,
+      ?ref
+          .read(userHomeProvider)
+          .data
+          ?.dedicatedVirtualAccount
+          ?.accountNumber,
+    };
+    if (own.contains(copied)) return;
+    _account.text = copied;
+    _fromClipboard = true;
+    _changeRecipient(() {});
+  }
+
+  void _touchAccount() {
+    _accountTouched = true;
+    _fromClipboard = false;
+  }
+
+  void _selectClipboardNumber() {
+    if (!_fromClipboard) return;
+    _fromClipboard = false;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _account.selection = TextSelection(
+        baseOffset: 0,
+        extentOffset: _account.text.length,
+      );
     });
   }
 
@@ -197,6 +304,7 @@ class _InterbankTransferFlowState extends ConsumerState<InterbankTransferFlow> {
   }
 
   void _useBeneficiary(Beneficiary saved, List<CommercialBank> banks) {
+    _touchAccount();
     final code = saved.bankCode;
     if (code == null) return;
     _account.text = saved.number;
@@ -215,6 +323,7 @@ class _InterbankTransferFlowState extends ConsumerState<InterbankTransferFlow> {
 
   /// An empty form, after an unresolved transfer is set aside.
   void _startDifferent() {
+    _touchAccount();
     for (final controller in [_account, _amount, _narration]) {
       controller.clear();
     }
@@ -351,10 +460,18 @@ class _InterbankTransferFlowState extends ConsumerState<InterbankTransferFlow> {
         hintText: '10 digits',
         keyboardType: TextInputType.number,
         inputFormatters: bankAccountNumberInputFormatters(),
-        onChanged: (_) => _changeRecipient(() {}),
+        onChanged: (_) {
+          _touchAccount();
+          _changeRecipient(() {});
+        },
+        onTap: () {
+          _selectClipboardNumber();
+          _accountTouched = true;
+        },
         suffix: _canSnap
             ? SnapNumberButton(
                 onNumber: (number) {
+                  _touchAccount();
                   _account.text = number;
                   _changeRecipient(() {});
                 },
@@ -383,7 +500,10 @@ class _InterbankTransferFlowState extends ConsumerState<InterbankTransferFlow> {
       else
         PrimaryButton(
           label: 'Continue',
-          onPressed: () => setState(() => _step = _Step.amount),
+          onPressed: () => setState(() {
+            _touchAccount();
+            _step = _Step.amount;
+          }),
         ),
     ];
   }
