@@ -84,6 +84,14 @@ class CoreTransferAck extends Equatable {
     };
   }
 
+  /// BankOne's own explanation as a sentence, e.g. "Exceeds Cash Limit.",
+  /// shown with a failure.
+  String? get reason {
+    final text = message;
+    if (text == null) return null;
+    return RegExp(r'[.!?]$').hasMatch(text) ? text : '$text.';
+  }
+
   /// The reference to quote to support: Core's reference, or BankOne's
   /// unique identifier when the reference comes back empty.
   String? get displayReference => reference ?? uniqueIdentifier;

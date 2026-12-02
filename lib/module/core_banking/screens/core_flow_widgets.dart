@@ -182,12 +182,12 @@ class CoreSubmissionResult extends StatelessWidget {
               CoreAckOutcome.failed => (
                 kind: BocStatusKind.failed,
                 title: '$noun failed',
-                message: reference != null
-                    ? 'This $lower did not go through. If your balance '
-                          'changed, contact support with the reference below.'
-                    : 'This $lower did not go through. If your balance '
-                          'changed, contact support with the amount and date '
-                          'of this $lower.',
+                message:
+                    '${ack.reason ?? 'This $lower did not go through.'} '
+                    '${reference != null ? 'If your balance changed, contact '
+                              'support with the reference below.' : 'If your '
+                              'balance changed, contact support with the '
+                              'amount and date of this $lower.'}',
               ),
               CoreAckOutcome.processing => (
                 kind: BocStatusKind.pending,

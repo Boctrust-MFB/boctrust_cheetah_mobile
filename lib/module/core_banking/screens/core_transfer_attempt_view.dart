@@ -295,7 +295,8 @@ class _CoreTransferAttemptViewState
         );
       case AcceptedSubmission(:final ack):
         final reference = ack.displayReference;
-        final (kind, title, message) = switch (attempt.live?.state) {
+        final reason = ack.reason;
+        final (kind, title, message) = switch (attempt.liveState) {
           CoreLiveState.completed => (
             BocStatusKind.success,
             'Transfer successful',
@@ -304,11 +305,11 @@ class _CoreTransferAttemptViewState
           CoreLiveState.failed => (
             BocStatusKind.failed,
             'Transfer failed',
-            reference != null
-                ? 'This transfer did not go through. If your balance changed, '
-                      'contact support with the reference below.'
-                : 'This transfer did not go through. If your balance changed, '
-                      'contact support with the amount, date and recipient.',
+            '${reason ?? 'This transfer did not go through.'} '
+                '${reference != null ? 'If your balance changed, contact '
+                          'support with the reference below.' : 'If your '
+                          'balance changed, contact support with the amount, '
+                          'date and recipient.'}',
           ),
           CoreLiveState.reversed => (
             BocStatusKind.failed,

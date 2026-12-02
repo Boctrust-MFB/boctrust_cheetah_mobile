@@ -119,12 +119,24 @@ class CoreTransferAttempt extends Equatable {
     _ => null,
   };
 
+  /// The live state, or a failure finalize's own reply already reported
+  /// when no status check has answered yet.
+  CoreLiveState? get liveState =>
+      live?.state ??
+      switch (outcome) {
+        AcceptedSubmission(:final ack)
+            when ack.outcomeFor(codeConfirmsCompletion: false) ==
+                CoreAckOutcome.failed =>
+          CoreLiveState.failed,
+        _ => null,
+      };
+
   /// Whether money may still be moving: in flight, accepted without a final
   /// status, or with no reliable answer at all.
   bool get unresolved => switch (phase) {
     CoreTransferPhase.finalizing => true,
     CoreTransferPhase.settled => switch (outcome) {
-      AcceptedSubmission() => !_isFinal(live?.state),
+      AcceptedSubmission() => !_isFinal(liveState),
       UnknownSubmission() => true,
       RejectedSubmission() || null => false,
     },
