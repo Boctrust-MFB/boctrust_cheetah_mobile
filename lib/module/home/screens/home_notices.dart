@@ -6,7 +6,7 @@ import 'package:iconsax_plus/iconsax_plus.dart';
 import '../../../app/theme.dart';
 import '../../app_flow/app_ui.dart';
 
-/// One single-line heads-up on Home: what needs attention and how to act.
+/// One compact heads-up on Home: what needs attention and how to act.
 class HomeNotice {
   const HomeNotice({
     required this.icon,
@@ -47,7 +47,7 @@ class HomeNoticeList extends StatelessWidget {
                 endIndent: BocSpace.md,
                 color: colors.border,
               ),
-            _HomeNoticeRow(notice: notice),
+            _HomeNoticeRow(key: ValueKey(notice.title), notice: notice),
           ],
         ],
       ),
@@ -56,7 +56,7 @@ class HomeNoticeList extends StatelessWidget {
 }
 
 class _HomeNoticeRow extends StatefulWidget {
-  const _HomeNoticeRow({required this.notice});
+  const _HomeNoticeRow({required this.notice, super.key});
 
   final HomeNotice notice;
 
@@ -69,11 +69,11 @@ class _HomeNoticeRowState extends State<_HomeNoticeRow> {
 
   Future<void> _run() async {
     if (_busy) return;
-    _busy = true;
+    setState(() => _busy = true);
     try {
       await widget.notice.onTap();
     } finally {
-      _busy = false;
+      if (mounted) setState(() => _busy = false);
     }
   }
 
@@ -111,7 +111,15 @@ class _HomeNoticeRowState extends State<_HomeNoticeRow> {
                     ),
                   ),
                   const SizedBox(width: BocSpace.sm),
-                  if (label != null)
+                  if (_busy)
+                    SizedBox.square(
+                      dimension: 16,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: color,
+                      ),
+                    )
+                  else if (label != null)
                     Text(
                       label,
                       style: theme.textTheme.labelLarge?.copyWith(

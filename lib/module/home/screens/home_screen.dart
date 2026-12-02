@@ -286,15 +286,16 @@ extension HomeScreenParts on FlowPageState {
     );
   }
 
-  /// Wallet hero: the Flex balance beside the User Service funding account.
-  ///
-  /// Core's Flex account is authoritative once the customer has one; until
-  /// then the User Service Flex wallet is shown (see `resolveFlexBalance`).
+  /// Reloads both wallet sources.
   Future<void> _retryWallet() => Future.wait([
     ref.read(customerBankAccountsProvider.notifier).load(),
     ref.read(userHomeProvider.notifier).load(),
   ]);
 
+  /// Wallet hero: the Flex balance beside the User Service funding account.
+  ///
+  /// Core's Flex account is authoritative once the customer has one; until
+  /// then the User Service Flex wallet is shown (see `resolveFlexBalance`).
   ({List<Widget> widgets, bool balanceStale, bool balanceMissing})
   _homeWalletSection(
     NotifierState<CustomerBankAccountsData> accountsState,
