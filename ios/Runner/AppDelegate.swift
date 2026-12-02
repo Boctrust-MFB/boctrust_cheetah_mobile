@@ -37,12 +37,16 @@ import flutter_local_notifications
           return
         }
         UIPasteboard.general.detectPatterns(for: [.number]) { outcome in
+          let hasNumber: Bool
           switch outcome {
           case .success(let patterns):
-            result(patterns.contains(.number))
+            hasNumber = patterns.contains(.number)
           case .failure:
-            result(false)
+            hasNumber = false
           }
+          // The pasteboard answers on a background queue; Flutter replies
+          // must be sent from the main thread.
+          DispatchQueue.main.async { result(hasNumber) }
         }
       }
     }
