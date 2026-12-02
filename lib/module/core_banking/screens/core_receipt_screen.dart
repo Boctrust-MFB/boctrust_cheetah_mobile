@@ -1,12 +1,14 @@
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 import 'package:intl/intl.dart';
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
 import 'package:share_plus/share_plus.dart';
 
 import '../../../app/support_contacts.dart';
@@ -27,6 +29,11 @@ String _zoned(DateTime time) {
   final local = time.toLocal();
   return '${_dateFormat.format(local)} ${local.timeZoneName}';
 }
+
+/// The last four digits only: the receipt is shared as an image.
+String _masked(String account) => account.length > 4
+    ? '•••• ${account.substring(account.length - 4)}'
+    : account;
 
 /// What kind of money movement this was, as far as Core's narration says.
 String _typeLabel(CoreAccountTransaction row) {
@@ -52,10 +59,14 @@ class CoreReceiptScreen extends ConsumerStatefulWidget {
   ConsumerState<CoreReceiptScreen> createState() => _CoreReceiptScreenState();
 }
 
+enum _ShareFormat { image, pdf }
+
 class _CoreReceiptScreenState extends FlowPageState<CoreReceiptScreen> {
+  static const _pixelRatio = 3.0;
+
   final _boundary = GlobalKey();
   late final DateTime _generatedAt;
-  bool _sharing = false;
+  _ShareFormat? _sharing;
 
   @override
   void initState() {
@@ -66,7 +77,7 @@ class _CoreReceiptScreenState extends FlowPageState<CoreReceiptScreen> {
   Future<Uint8List> _capture() async {
     final boundary =
         _boundary.currentContext!.findRenderObject()! as RenderRepaintBoundary;
-    final image = await boundary.toImage(pixelRatio: 3);
+    final image = await boundary.toImage(pixelRatio: _pixelRatio);
     final size = Size(image.width.toDouble(), image.height.toDouble());
     final recorder = ui.PictureRecorder();
     Canvas(recorder)
@@ -80,30 +91,50 @@ class _CoreReceiptScreenState extends FlowPageState<CoreReceiptScreen> {
     return data!.buffer.asUint8List();
   }
 
-  Future<void> _share(BuildContext buttonContext) async {
-    if (_sharing) return;
+  /// One page the size of the receipt image, so the PDF looks the same.
+  Future<Uint8List> _pdf(Uint8List png) async {
+    final image = pw.MemoryImage(png);
+    final page = PdfPageFormat(
+      image.width! / _pixelRatio,
+      image.height! / _pixelRatio,
+    );
+    final doc = pw.Document()
+      ..addPage(pw.Page(pageFormat: page, build: (_) => pw.Image(image)));
+    return doc.save();
+  }
+
+  Future<void> _share(BuildContext buttonContext, _ShareFormat format) async {
+    if (_sharing != null) return;
     final box = buttonContext.findRenderObject()! as RenderBox;
     final origin = box.localToGlobal(Offset.zero) & box.size;
-    setState(() => _sharing = true);
+    setState(() => _sharing = format);
     try {
-      final bytes = await _capture();
-      await SharePlus.instance.share(
-        ShareParams(
-          files: [
-            XFile.fromData(
-              bytes,
-              mimeType: 'image/png',
-              name: 'cheetah-receipt.png',
-            ),
-          ],
-          sharePositionOrigin: origin,
+      final png = await _capture();
+      final file = switch (format) {
+        _ShareFormat.image => XFile.fromData(
+          png,
+          mimeType: 'image/png',
+          name: 'cheetah-receipt.png',
         ),
+        _ShareFormat.pdf => XFile.fromData(
+          await _pdf(png),
+          mimeType: 'application/pdf',
+          name: 'cheetah-receipt.pdf',
+        ),
+      };
+      await SharePlus.instance.share(
+        ShareParams(files: [file], sharePositionOrigin: origin),
       );
     } catch (_) {
       showErrorMessage("Couldn't share the receipt. Try again.");
     } finally {
-      if (mounted) setState(() => _sharing = false);
+      if (mounted) setState(() => _sharing = null);
     }
+  }
+
+  Future<void> _copyReference(String reference) async {
+    await Clipboard.setData(ClipboardData(text: reference));
+    if (mounted) showSuccessMessage('Reference copied.');
   }
 
   @override
@@ -135,12 +166,30 @@ class _CoreReceiptScreenState extends FlowPageState<CoreReceiptScreen> {
             const SizedBox(height: BocSpace.lg),
             Builder(
               builder: (buttonContext) => PrimaryButton(
-                label: 'Share',
+                label: 'Share image',
                 icon: IconsaxPlusLinear.export_1,
-                isLoading: _sharing,
-                onPressed: () => _share(buttonContext),
+                isLoading: _sharing == _ShareFormat.image,
+                onPressed: () => _share(buttonContext, _ShareFormat.image),
               ),
             ),
+            const SizedBox(height: BocSpace.sm),
+            Builder(
+              builder: (buttonContext) => SecondaryButton(
+                label: 'Share PDF',
+                icon: IconsaxPlusLinear.document_text,
+                isLoading: _sharing == _ShareFormat.pdf,
+                onPressed: () => _share(buttonContext, _ShareFormat.pdf),
+              ),
+            ),
+            if (widget.row.reference case final reference?) ...[
+              const SizedBox(height: BocSpace.xs),
+              Center(
+                child: BocTextButton(
+                  label: 'Copy reference',
+                  onPressed: () => _copyReference(reference),
+                ),
+              ),
+            ],
           ],
         ),
       ),
@@ -193,7 +242,7 @@ class CoreReceiptDocument extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _ReceiptHeader(date: date),
+          const _ReceiptHeader(),
           Stack(
             children: [
               Positioned.fill(
@@ -243,7 +292,8 @@ class CoreReceiptDocument extends StatelessWidget {
                         Text(
                           _typeLabel(row),
                           style: text.bodyMedium?.copyWith(
-                            color: colors.textTertiary,
+                            color: colors.textSecondary,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                         if (date != null)
@@ -272,10 +322,19 @@ class CoreReceiptDocument extends StatelessWidget {
                         figures: true,
                         selectable: true,
                       ),
+                    if (row.coreBankingReference case final bankReference?
+                        when bankReference != row.reference)
+                      _DetailRow(
+                        label: 'Bank reference',
+                        value: bankReference,
+                        accent: BocColors.gold,
+                        figures: true,
+                        selectable: true,
+                      ),
                     if (accountNumber case final account?)
                       _DetailRow(
-                        label: 'Account',
-                        value: account,
+                        label: 'Your account',
+                        value: _masked(account),
                         accent: colors.fixedAccent,
                         figures: true,
                       ),
@@ -302,20 +361,31 @@ class CoreReceiptDocument extends StatelessWidget {
                   alignment: WrapAlignment.spaceBetween,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    Text.rich(
-                      TextSpan(
-                        text: 'Generated by ',
-                        children: [
-                          TextSpan(
-                            text: 'Cheetah',
-                            style: TextStyle(
-                              color: colors.textPrimary,
-                              fontWeight: FontWeight.w700,
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        BocBrandMark(
+                          size: MediaQuery.textScalerOf(context).scale(16),
+                        ),
+                        const SizedBox(width: BocSpace.xs),
+                        Flexible(
+                          child: Text.rich(
+                            TextSpan(
+                              children: [
+                                TextSpan(
+                                  text: 'Cheetah',
+                                  style: TextStyle(
+                                    color: colors.textPrimary,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                const TextSpan(text: ' by BocTrust'),
+                              ],
                             ),
+                            style: text.bodySmall,
                           ),
-                        ],
-                      ),
-                      style: text.bodySmall,
+                        ),
+                      ],
                     ),
                     Semantics(
                       label: 'Generated at ${_zoned(generatedAt)}',
@@ -356,9 +426,7 @@ Widget _bar(double width, double height, Color color) => Container(
 );
 
 class _ReceiptHeader extends StatelessWidget {
-  const _ReceiptHeader({required this.date});
-
-  final DateTime? date;
+  const _ReceiptHeader();
 
   @override
   Widget build(BuildContext context) {
@@ -384,54 +452,36 @@ class _ReceiptHeader extends StatelessWidget {
               children: [
                 const BocBrandMark(size: 36),
                 const SizedBox(width: BocSpace.sm),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Cheetah',
-                      style: text.titleLarge?.copyWith(
-                        color: colors.onNavy,
-                        fontWeight: FontWeight.w800,
-                        height: 1.1,
+                Flexible(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Cheetah',
+                        style: text.titleLarge?.copyWith(
+                          color: colors.onNavy,
+                          fontWeight: FontWeight.w800,
+                          height: 1.1,
+                        ),
                       ),
-                    ),
-                    Text(
-                      'by BocTrust',
-                      style: text.bodySmall?.copyWith(
-                        color: colors.onNavy.withValues(alpha: 0.86),
-                        height: 1.2,
+                      Text(
+                        'by BocTrust',
+                        style: text.bodySmall?.copyWith(
+                          color: colors.onNavy.withValues(alpha: 0.86),
+                          height: 1.2,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ],
             ),
-            Column(
-              crossAxisAlignment:
-                  MediaQuery.textScalerOf(context).scale(1) > 1.3
-                  ? CrossAxisAlignment.start
-                  : CrossAxisAlignment.end,
-              children: [
-                Text(
-                  'Transaction receipt',
-                  style: text.titleSmall?.copyWith(
-                    color: colors.onNavy,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                if (date case final date?)
-                  Text(
-                    DateFormat(
-                      'dd MMMM yyyy',
-                    ).format(date.toLocal()).toUpperCase(),
-                    style: text.bodySmall
-                        ?.copyWith(
-                          color: colors.onNavy.withValues(alpha: 0.8),
-                          letterSpacing: 0.8,
-                        )
-                        .figures,
-                  ),
-              ],
+            Text(
+              'Transaction receipt',
+              style: text.titleSmall?.copyWith(
+                color: colors.onNavy,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ],
         ),
@@ -518,7 +568,7 @@ class _DetailRow extends StatelessWidget {
     final style = figures ? valueStyle?.figures : valueStyle;
     // Long text reads better under its label than squeezed beside it.
     final stacked =
-        value.length > 24 || MediaQuery.textScalerOf(context).scale(1) > 1.5;
+        value.length > 16 || MediaQuery.textScalerOf(context).scale(1) > 1.5;
     final align = stacked ? TextAlign.start : TextAlign.end;
     final valueText = selectable
         ? SelectableText(value, textAlign: align, style: style)
@@ -641,7 +691,12 @@ class _ContactLink extends StatelessWidget {
           widthFactor: 1,
           heightFactor: 1,
           alignment: Alignment.centerLeft,
-          child: Text(label, style: style),
+          // A long address shrinks a little rather than break mid-word.
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(label, style: style),
+          ),
         ),
       ),
     ),

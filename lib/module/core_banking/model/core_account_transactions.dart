@@ -35,6 +35,7 @@ class CoreAccountTransaction {
     this.balance,
     this.narration,
     this.reference,
+    this.coreBankingReference,
     this.reversed = false,
   });
 
@@ -47,6 +48,9 @@ class CoreAccountTransaction {
   final String? balance;
   final String? narration;
   final String? reference;
+
+  /// The bank's own reference for this posting.
+  final String? coreBankingReference;
   final bool reversed;
 
   /// Null for a row without an id, a known type or a readable amount.
@@ -69,6 +73,7 @@ class CoreAccountTransaction {
       balance: coreNaira(json['balance']),
       narration: coreText(json['narration']),
       reference: coreText(json['reference']),
+      coreBankingReference: coreText(json['coreBankingReference']),
       reversed: json['reversed'] == true,
     );
   }
