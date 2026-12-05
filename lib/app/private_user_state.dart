@@ -10,6 +10,7 @@ import '../module/account/provider/withdrawal_bank_providers.dart';
 import '../module/core_banking/provider/core_account_providers.dart';
 import '../module/core_banking/provider/core_payments_providers.dart';
 import '../module/core_banking/provider/core_transfer_attempt_provider.dart';
+import '../module/core_banking/provider/existing_customer_flow_provider.dart';
 import '../module/home/provider/home_provider.dart';
 import '../module/kyc/provider/kyc_configuration_provider.dart';
 import '../module/kyc/provider/kyc_providers.dart';
@@ -30,6 +31,7 @@ void clearPrivateUserState(Ref ref) {
   ref.read(unreadNotificationCountProvider.notifier).clear();
   ref.read(customerBankAccountsProvider.notifier).clear();
   ref.read(coreBankProductsProvider.notifier).clear();
+  ref.read(existingCustomerFlowProvider.notifier).clear();
   ref.read(coreTransferAttemptProvider.notifier).clear();
   ref.read(interbankBanksProvider.notifier).clear();
   ref.read(billCategoriesProvider.notifier).clear();
