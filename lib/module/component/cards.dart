@@ -398,19 +398,22 @@ class BalanceCard extends StatelessWidget {
                         account != null && name != null && bank != null
                         ? '$name · $bank'
                         : null;
-                    final fits =
-                        joined != null &&
-                        (TextPainter(
-                              text: TextSpan(
-                                text: joined,
-                                style: identityStyle,
-                              ),
-                              textDirection: Directionality.of(context),
-                              textScaler: MediaQuery.textScalerOf(context),
-                              maxLines: 1,
-                            )..layout(maxWidth: constraints.maxWidth)).width <=
-                            constraints.maxWidth;
-                    if (fits) {
+                    var fits = false;
+                    if (joined != null) {
+                      final painter = TextPainter(
+                        text: TextSpan(text: joined, style: identityStyle),
+                        textDirection: Directionality.of(context),
+                        textScaler: MediaQuery.textScalerOf(context),
+                        maxLines: 1,
+                      );
+                      try {
+                        painter.layout(maxWidth: constraints.maxWidth);
+                        fits = !painter.didExceedMaxLines;
+                      } finally {
+                        painter.dispose();
+                      }
+                    }
+                    if (fits && joined != null) {
                       return Text(
                         joined,
                         style: identityStyle,
