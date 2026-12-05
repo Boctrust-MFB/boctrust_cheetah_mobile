@@ -38,6 +38,7 @@ import '../../savings/provider/flex_interest_provider.dart';
 import '../../savings/provider/savings_plan_provider.dart';
 import '../../send/screens/send_screens.dart';
 import '../model/home_transaction_kind.dart';
+import 'funding_account_copy.dart';
 import '../model/user_home_model.dart';
 import '../provider/home_flow_summary_provider.dart';
 import '../provider/home_provider.dart';
@@ -527,7 +528,7 @@ extension HomeScreenParts on FlowPageState {
       bankName: bankName,
       onCopyAccountNumber: accountNumber == null || funding == null
           ? null
-          : () => _copyFundingAccountNumber(funding),
+          : () => copyFundingAccountNumber(funding),
       tier: ref.watch(userTierProvider).data?.currentTier,
       loading: loading,
       note: stale ? 'Last known balance' : null,
@@ -691,27 +692,6 @@ extension HomeScreenParts on FlowPageState {
       return 'Yesterday';
     }
     return DateFormat('d MMM').format(day);
-  }
-
-  /// Copies the funding account number only while the session and the Home
-  /// data it came from are still current.
-  Future<void> _copyFundingAccountNumber(
-    DedicatedVirtualAccountData account,
-  ) async {
-    final current = ref.read(userHomeProvider);
-    final session = ref.read(authSessionProvider);
-    final number = account.accountNumber?.trim();
-    if (number == null ||
-        session == null ||
-        session.isExpired ||
-        !current.isDone ||
-        current.data?.dedicatedVirtualAccount != account) {
-      return;
-    }
-    await Clipboard.setData(ClipboardData(text: number));
-    if (mounted && ref.read(authSessionProvider) == session) {
-      showSuccessMessage('Account number copied.');
-    }
   }
 
   /// Whatever account details the User Service returned, as lines appended

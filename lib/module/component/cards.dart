@@ -93,9 +93,6 @@ class BalanceCard extends StatelessWidget {
   final String? statusLabel;
   final bool loading;
 
-  /// Figma frame size the decorative layer is laid out against.
-  static const _designSize = Size(358, 126);
-
   @override
   Widget build(BuildContext context) {
     final colors = context.bocColors;
@@ -118,15 +115,12 @@ class BalanceCard extends StatelessWidget {
     final moneyOut = flow == null
         ? null
         : formatApiAmount(flow.moneyOut, currency: 'NGN');
-    final dark = theme.brightness == Brightness.dark;
     final identityStyle = theme.textTheme.bodySmall?.copyWith(
       color: colors.onNavy,
     );
 
-    return Container(
-      width: double.infinity,
-      constraints: const BoxConstraints(minHeight: 126),
-      clipBehavior: Clip.antiAlias,
+    return NavyCardBackground(
+      minHeight: 126,
       foregroundDecoration: frozen == null
           ? null
           : BoxDecoration(
@@ -139,6 +133,343 @@ class BalanceCard extends StatelessWidget {
                 width: 1.5,
               ),
             ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          BocSpace.md,
+          BocSpace.xs,
+          BocSpace.xs,
+          BocSpace.md,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          label,
+                          style: muted,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      const SizedBox(height: BocSpace.minTouch),
+                      if (loading)
+                        Padding(
+                          padding: const EdgeInsets.only(left: BocSpace.xs),
+                          child: SizedBox.square(
+                            dimension: 14,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: colors.onNavyMuted,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                if (tier != null) ...[
+                  Padding(
+                    padding: const EdgeInsets.only(right: BocSpace.xs),
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: colors.onNavy.withValues(alpha: 0.10),
+                        borderRadius: BorderRadius.circular(BocRadius.sm),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: BocSpace.xs,
+                          vertical: BocSpace.xxs,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            // "Tier N" beside it already names the tier.
+                            ExcludeSemantics(
+                              child: BocTierBadge(
+                                tier: tier,
+                                isActive: true,
+                                size: 16,
+                              ),
+                            ),
+                            const SizedBox(width: BocSpace.xxs),
+                            Text(
+                              'Tier $tier',
+                              style: theme.textTheme.labelMedium?.copyWith(
+                                color: BocColors.goldLight,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+            if (frozen != null)
+              Semantics(
+                container: true,
+                label: frozen,
+                excludeSemantics: true,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      IconsaxPlusLinear.lock,
+                      size: 16,
+                      color: colors.onNavyMuted,
+                    ),
+                    const SizedBox(width: BocSpace.xxs),
+                    Flexible(
+                      child: Text(
+                        frozen,
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: colors.onNavyMuted,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            Row(
+              children: [
+                Flexible(
+                  child: value == null
+                      ? Semantics(
+                          label: '$label unavailable',
+                          excludeSemantics: true,
+                          child: Text(
+                            '—',
+                            style: theme.textTheme.displayMedium?.copyWith(
+                              color: colors.onNavy,
+                            ),
+                          ),
+                        )
+                      : FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: BocMoneyText(
+                            value,
+                            hidden: hidden,
+                            // The visible label is read just before this.
+                            semanticsLabel: 'Available',
+                            style: theme.textTheme.displayMedium?.copyWith(
+                              color: colors.onNavy,
+                            ),
+                          ),
+                        ),
+                ),
+                const SizedBox(width: BocSpace.xs),
+                IconButton(
+                  tooltip: hidden ? 'Show balance' : 'Hide balance',
+                  onPressed: onToggle,
+                  icon: SvgPicture.asset(
+                    hidden ? 'assets/svg/eye_slash.svg' : 'assets/svg/eye.svg',
+                    width: 20,
+                    height: 20,
+                  ),
+                ),
+              ],
+            ),
+            Padding(
+              padding: const EdgeInsets.only(right: BocSpace.xs),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (account != null)
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            account,
+                            style: theme.textTheme.titleSmall
+                                ?.copyWith(
+                                  color: colors.onNavy,
+                                  fontWeight: FontWeight.w700,
+                                )
+                                .figures,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        if (onCopyAccountNumber != null)
+                          IconButton(
+                            tooltip: 'Copy account number',
+                            onPressed: onCopyAccountNumber,
+                            visualDensity: VisualDensity.compact,
+                            icon: SvgPicture.asset(
+                              'assets/svg/copy.svg',
+                              width: 18,
+                              height: 18,
+                            ),
+                          ),
+                      ],
+                    ),
+                  if (note != null)
+                    Text(
+                      note,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colors.onNavyMuted,
+                      ),
+                    ),
+                  if (status != null)
+                    Text(
+                      status,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: BocColors.goldLight,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                // One line when "Name · Bank" fits, else two as before.
+                final joined = account != null && name != null && bank != null
+                    ? '$name · $bank'
+                    : null;
+                var fits = false;
+                if (joined != null) {
+                  final painter = TextPainter(
+                    text: TextSpan(text: joined, style: identityStyle),
+                    textDirection: Directionality.of(context),
+                    textScaler: MediaQuery.textScalerOf(context),
+                    maxLines: 1,
+                  );
+                  try {
+                    painter.layout(maxWidth: constraints.maxWidth);
+                    fits = !painter.didExceedMaxLines;
+                  } finally {
+                    painter.dispose();
+                  }
+                }
+                if (fits && joined != null) {
+                  return Text(
+                    joined,
+                    style: identityStyle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  );
+                }
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (account != null && name != null)
+                      Text(
+                        name,
+                        style: identityStyle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    if (account != null && bank != null)
+                      Text(
+                        bank,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colors.onNavyMuted,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                  ],
+                );
+              },
+            ),
+            if (moneyIn != null && moneyOut != null) ...[
+              const SizedBox(height: BocSpace.xs),
+              Padding(
+                padding: const EdgeInsets.only(right: BocSpace.xs),
+                child: Semantics(
+                  container: true,
+                  excludeSemantics: true,
+                  label: hidden
+                      ? 'Last 30 days: amounts hidden'
+                      : 'Last 30 days: money in $moneyIn, money out '
+                            '$moneyOut',
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Divider(
+                        height: 1,
+                        thickness: 1,
+                        color: colors.onNavyMuted.withValues(alpha: 0.25),
+                      ),
+                      const SizedBox(height: BocSpace.xs),
+                      Wrap(
+                        spacing: BocSpace.sm,
+                        runSpacing: BocSpace.xxs,
+                        children: [
+                          Text(
+                            'Last 30 days',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: colors.onNavyMuted,
+                            ),
+                          ),
+                          Text(
+                            '↓ In ${hidden ? '₦ ••••••' : moneyIn}',
+                            style: theme.textTheme.bodySmall
+                                ?.copyWith(color: colors.onNavy)
+                                .figures,
+                          ),
+                          Text(
+                            '↑ Out ${hidden ? '₦ ••••••' : moneyOut}',
+                            style: theme.textTheme.bodySmall
+                                ?.copyWith(color: colors.onNavy)
+                                .figures,
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The navy wallet-card surface (Figma "Main Wallet"): gradient, wave art,
+/// noise and cheetah watermark, with [child] drawn on top. Shared by the Home
+/// balance card and the Account identity card.
+class NavyCardBackground extends StatelessWidget {
+  const NavyCardBackground({
+    required this.child,
+    this.padding,
+    this.foregroundDecoration,
+    this.minHeight,
+    super.key,
+  });
+
+  final Widget child;
+  final EdgeInsetsGeometry? padding;
+  final Decoration? foregroundDecoration;
+  final double? minHeight;
+
+  /// Figma frame size the decorative layer is laid out against.
+  static const _designSize = Size(358, 126);
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.bocColors;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final content = padding == null
+        ? child
+        : Padding(padding: padding!, child: child);
+
+    return Container(
+      width: double.infinity,
+      constraints: minHeight == null
+          ? null
+          : BoxConstraints(minHeight: minHeight!),
+      clipBehavior: Clip.antiAlias,
+      foregroundDecoration: foregroundDecoration,
       decoration: BoxDecoration(
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
@@ -195,307 +526,7 @@ class BalanceCard extends StatelessWidget {
               ),
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              BocSpace.md,
-              BocSpace.xs,
-              BocSpace.xs,
-              BocSpace.md,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Row(
-                        children: [
-                          Flexible(
-                            child: Text(
-                              label,
-                              style: muted,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          const SizedBox(height: BocSpace.minTouch),
-                          if (loading)
-                            Padding(
-                              padding: const EdgeInsets.only(left: BocSpace.xs),
-                              child: SizedBox.square(
-                                dimension: 14,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: colors.onNavyMuted,
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                    if (tier != null) ...[
-                      Padding(
-                        padding: const EdgeInsets.only(right: BocSpace.xs),
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: colors.onNavy.withValues(alpha: 0.10),
-                            borderRadius: BorderRadius.circular(BocRadius.sm),
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: BocSpace.xs,
-                              vertical: BocSpace.xxs,
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                // "Tier N" beside it already names the tier.
-                                ExcludeSemantics(
-                                  child: BocTierBadge(
-                                    tier: tier,
-                                    isActive: true,
-                                    size: 16,
-                                  ),
-                                ),
-                                const SizedBox(width: BocSpace.xxs),
-                                Text(
-                                  'Tier $tier',
-                                  style: theme.textTheme.labelMedium?.copyWith(
-                                    color: BocColors.goldLight,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-                if (frozen != null)
-                  Semantics(
-                    container: true,
-                    label: frozen,
-                    excludeSemantics: true,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          IconsaxPlusLinear.lock,
-                          size: 16,
-                          color: colors.onNavyMuted,
-                        ),
-                        const SizedBox(width: BocSpace.xxs),
-                        Flexible(
-                          child: Text(
-                            frozen,
-                            style: theme.textTheme.labelMedium?.copyWith(
-                              color: colors.onNavyMuted,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                Row(
-                  children: [
-                    Flexible(
-                      child: value == null
-                          ? Semantics(
-                              label: '$label unavailable',
-                              excludeSemantics: true,
-                              child: Text(
-                                '—',
-                                style: theme.textTheme.displayMedium?.copyWith(
-                                  color: colors.onNavy,
-                                ),
-                              ),
-                            )
-                          : FittedBox(
-                              fit: BoxFit.scaleDown,
-                              alignment: Alignment.centerLeft,
-                              child: BocMoneyText(
-                                value,
-                                hidden: hidden,
-                                // The visible label is read just before this.
-                                semanticsLabel: 'Available',
-                                style: theme.textTheme.displayMedium?.copyWith(
-                                  color: colors.onNavy,
-                                ),
-                              ),
-                            ),
-                    ),
-                    const SizedBox(width: BocSpace.xs),
-                    IconButton(
-                      tooltip: hidden ? 'Show balance' : 'Hide balance',
-                      onPressed: onToggle,
-                      icon: SvgPicture.asset(
-                        hidden
-                            ? 'assets/svg/eye_slash.svg'
-                            : 'assets/svg/eye.svg',
-                        width: 20,
-                        height: 20,
-                      ),
-                    ),
-                  ],
-                ),
-                Padding(
-                  padding: const EdgeInsets.only(right: BocSpace.xs),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (account != null)
-                        Row(
-                          children: [
-                            Flexible(
-                              child: Text(
-                                account,
-                                style: theme.textTheme.titleSmall
-                                    ?.copyWith(
-                                      color: colors.onNavy,
-                                      fontWeight: FontWeight.w700,
-                                    )
-                                    .figures,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                            if (onCopyAccountNumber != null)
-                              IconButton(
-                                tooltip: 'Copy account number',
-                                onPressed: onCopyAccountNumber,
-                                visualDensity: VisualDensity.compact,
-                                icon: SvgPicture.asset(
-                                  'assets/svg/copy.svg',
-                                  width: 18,
-                                  height: 18,
-                                ),
-                              ),
-                          ],
-                        ),
-                      if (note != null)
-                        Text(
-                          note,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: colors.onNavyMuted,
-                          ),
-                        ),
-                      if (status != null)
-                        Text(
-                          status,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: BocColors.goldLight,
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                LayoutBuilder(
-                  builder: (context, constraints) {
-                    // One line when "Name · Bank" fits, else two as before.
-                    final joined =
-                        account != null && name != null && bank != null
-                        ? '$name · $bank'
-                        : null;
-                    var fits = false;
-                    if (joined != null) {
-                      final painter = TextPainter(
-                        text: TextSpan(text: joined, style: identityStyle),
-                        textDirection: Directionality.of(context),
-                        textScaler: MediaQuery.textScalerOf(context),
-                        maxLines: 1,
-                      );
-                      try {
-                        painter.layout(maxWidth: constraints.maxWidth);
-                        fits = !painter.didExceedMaxLines;
-                      } finally {
-                        painter.dispose();
-                      }
-                    }
-                    if (fits && joined != null) {
-                      return Text(
-                        joined,
-                        style: identityStyle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      );
-                    }
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        if (account != null && name != null)
-                          Text(
-                            name,
-                            style: identityStyle,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        if (account != null && bank != null)
-                          Text(
-                            bank,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: colors.onNavyMuted,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                      ],
-                    );
-                  },
-                ),
-                if (moneyIn != null && moneyOut != null) ...[
-                  const SizedBox(height: BocSpace.xs),
-                  Padding(
-                    padding: const EdgeInsets.only(right: BocSpace.xs),
-                    child: Semantics(
-                      container: true,
-                      excludeSemantics: true,
-                      label: hidden
-                          ? 'Last 30 days: amounts hidden'
-                          : 'Last 30 days: money in $moneyIn, money out '
-                                '$moneyOut',
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Divider(
-                            height: 1,
-                            thickness: 1,
-                            color: colors.onNavyMuted.withValues(alpha: 0.25),
-                          ),
-                          const SizedBox(height: BocSpace.xs),
-                          Wrap(
-                            spacing: BocSpace.sm,
-                            runSpacing: BocSpace.xxs,
-                            children: [
-                              Text(
-                                'Last 30 days',
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: colors.onNavyMuted,
-                                ),
-                              ),
-                              Text(
-                                '↓ In ${hidden ? '₦ ••••••' : moneyIn}',
-                                style: theme.textTheme.bodySmall
-                                    ?.copyWith(color: colors.onNavy)
-                                    .figures,
-                              ),
-                              Text(
-                                '↑ Out ${hidden ? '₦ ••••••' : moneyOut}',
-                                style: theme.textTheme.bodySmall
-                                    ?.copyWith(color: colors.onNavy)
-                                    .figures,
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
+          content,
         ],
       ),
     );
