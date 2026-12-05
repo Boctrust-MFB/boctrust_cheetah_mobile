@@ -26,6 +26,8 @@ import '../../core_banking/screens/core_flow_widgets.dart';
 import '../../core_banking/screens/account_freeze_flow.dart';
 import '../../core_banking/screens/frozen_account_banner.dart';
 import '../../core_banking/screens/core_transaction_detail_sheet.dart';
+import '../../core_banking/screens/existing_customer_link_sheet.dart';
+import '../../core_banking/screens/existing_customer_widgets.dart';
 import '../../kyc/model/kyc_contact_requirement.dart';
 import '../../notifications/provider/user_notification_providers.dart';
 import '../../onboarding/provider/auth_session_provider.dart';
@@ -82,6 +84,8 @@ extension HomeScreenParts on FlowPageState {
       );
     }
     ref.watch(coreTierSyncProvider);
+    final existingAction = accountsState.data?.existingCustomerAction;
+    promptExistingCustomerIfNeeded(context, ref, existingAction);
     final unread = unreadState.data ?? 0;
     final restrictions = restrictionsState.data;
 
@@ -104,6 +108,7 @@ extension HomeScreenParts on FlowPageState {
     final theme = Theme.of(context);
     final wallet = _homeWalletSection(accountsState, homeState);
     final notices = [
+      ?existingCustomerNotice(context, existingAction),
       if (profileState.isError || tierState.isError)
         HomeNotice(
           icon: IconsaxPlusLinear.warning_2,
@@ -229,6 +234,11 @@ extension HomeScreenParts on FlowPageState {
               const SizedBox(height: BocSpace.md),
             ],
             ...wallet.widgets,
+            if (_existingAccountsSection(accountsState.data)
+                case final section?) ...[
+              const SizedBox(height: BocSpace.md),
+              section,
+            ],
             const SizedBox(height: BocSpace.sm),
             Container(
               padding: const EdgeInsets.symmetric(
@@ -315,6 +325,20 @@ extension HomeScreenParts on FlowPageState {
           ],
         ),
       ),
+    );
+  }
+
+  /// The customer's other BOCTrust accounts once linked; a retry when
+  /// BOCTrust's records could not be read for a BocFlex customer.
+  Widget? _existingAccountsSection(CustomerBankAccountsData? data) {
+    final accounts = data?.existingAccounts;
+    if (data == null ||
+        (accounts == null ? data.flexAccount == null : accounts.isEmpty)) {
+      return null;
+    }
+    return ExistingAccountsSection(
+      accounts: accounts,
+      onRetry: () => ref.read(customerBankAccountsProvider.notifier).load(),
     );
   }
 

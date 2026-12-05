@@ -14,6 +14,7 @@ class HomeNotice {
     required this.tone,
     required this.onTap,
     this.actionLabel,
+    this.actionColor,
   });
 
   final IconData icon;
@@ -22,6 +23,9 @@ class HomeNotice {
 
   /// Shown in the tone colour at the row's end; a chevron when null.
   final String? actionLabel;
+
+  /// Overrides the tone colour for [actionLabel], e.g. the brand gold.
+  final Color? actionColor;
   final FutureOr<void> Function() onTap;
 }
 
@@ -94,7 +98,7 @@ class _HomeNoticeRowState extends State<_HomeNoticeRow> {
         ? Text(
             label,
             style: theme.textTheme.labelLarge?.copyWith(
-              color: color,
+              color: notice.actionColor ?? color,
               fontWeight: FontWeight.w700,
             ),
           )
