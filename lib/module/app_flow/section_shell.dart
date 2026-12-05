@@ -224,3 +224,8 @@ class _SectionShellScope extends InheritedWidget {
 /// nav pill and Back.
 bool isInSectionShell(BuildContext context) =>
     context.getInheritedWidgetOfExactType<_SectionShellScope>() != null;
+
+/// The hub a [SectionShell] is showing, or null outside a shell. Depends on
+/// the shell, so the caller rebuilds when the user switches hubs.
+AppSection? currentShellSection(BuildContext context) =>
+    _SectionShellScope.maybeOf(context)?.current;

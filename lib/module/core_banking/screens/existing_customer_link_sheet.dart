@@ -56,14 +56,16 @@ void promptExistingCustomerIfNeeded(
   ExistingCustomerAction? action,
 ) {
   if (action == null) return;
-  // Waits until Home is the top route again rather than opening over
-  // another page.
-  if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
+  // Waits until Home is on screen: its route is on top and, inside the
+  // section shell (where hubs stay mounted offstage), the Home tab is the
+  // active one. Both lookups depend on their scopes, so Home rebuilds and
+  // prompts once it is showing again.
+  if (!_homeShowing(context)) return;
   if (ref.read(existingCustomerFlowProvider).promptedAction == action) return;
   WidgetsBinding.instance.addPostFrameCallback((_) {
     if (!context.mounted) return;
     final flow = ref.read(existingCustomerFlowProvider);
-    if (flow.promptedAction == action) return;
+    if (flow.promptedAction == action || !_homeShowing(context)) return;
     ref.read(existingCustomerFlowProvider.notifier).markPrompted(action);
     // An open sheet already follows the flow; it just stays.
     if (_existingCustomerSheetOpen) return;
@@ -94,6 +96,10 @@ HomeNotice? existingCustomerNotice(
     onTap: () => unawaited(showExistingCustomerLinkSheet(context, action)),
   ),
 };
+
+bool _homeShowing(BuildContext context) =>
+    (ModalRoute.of(context)?.isCurrent ?? true) &&
+    (currentShellSection(context) ?? AppSection.home) == AppSection.home;
 
 const _otpLength = 6;
 

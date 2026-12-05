@@ -30,10 +30,12 @@ class ExistingAccountTile extends StatelessWidget {
   final String maskedNumber;
   final String? status;
 
-  /// Core masks preview numbers; plain digits are put in the app's look.
+  /// Every number in the app's `•••• 1234` look, whatever mask Core used
+  /// (`******1234`, `XXXX1234`, full digits). Shown as given only when it
+  /// does not end in four digits.
   static String displayNumber(String number) {
     final text = number.trim();
-    return RegExp(r'^\d+$').hasMatch(text) ? maskNumber(text) : text;
+    return RegExp(r'\d{4}$').hasMatch(text) ? maskNumber(text) : text;
   }
 
   @override
