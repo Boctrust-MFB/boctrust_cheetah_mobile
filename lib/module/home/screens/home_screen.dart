@@ -34,6 +34,7 @@ import '../../notifications/provider/user_notification_providers.dart';
 import '../../onboarding/provider/auth_session_provider.dart';
 import '../../send/screens/send_screens.dart';
 import '../model/user_home_model.dart';
+import '../provider/home_flow_summary_provider.dart';
 import '../provider/home_provider.dart';
 import 'home_notices.dart';
 
@@ -216,6 +217,9 @@ extension HomeScreenParts on FlowPageState {
                   )
                   .reload(),
           ]);
+          if (accountNumber != null) {
+            ref.invalidate(homeFlowSummaryProvider(accountNumber));
+          }
         },
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
@@ -429,6 +433,20 @@ extension HomeScreenParts on FlowPageState {
       return text.isEmpty ? null : text;
     }
 
+    final historyAvailable = ref
+        .watch(
+          featureAvailabilityProvider(FeatureCapability.coreAccountHistory),
+        )
+        .isAvailable;
+    final flexNumber = ref
+        .watch(customerBankAccountsProvider)
+        .data
+        ?.flexAccount
+        ?.accountNumber;
+    final summary = historyAvailable && flexNumber != null
+        ? ref.watch(homeFlowSummaryProvider(flexNumber)).value
+        : null;
+
     final accountNumber = present(funding?.accountNumber);
     final bankName = accountNumber == null ? null : present(funding?.bankName);
     final accountName = accountNumber == null
@@ -450,6 +468,7 @@ extension HomeScreenParts on FlowPageState {
       loading: loading,
       note: stale ? 'Last known balance' : null,
       frozenLabel: flex.isFrozen ? 'Boc Flex account frozen' : null,
+      summary: summary,
     );
   }
 
@@ -845,7 +864,11 @@ class _HomeWalletSkeleton extends StatelessWidget {
           width: double.infinity,
           padding: const EdgeInsets.all(BocSpace.lg),
           decoration: BoxDecoration(
-            color: BocColors.navy,
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [BocColors.navy2, BocColors.navy],
+            ),
             borderRadius: BorderRadius.circular(BocRadius.lg),
           ),
           child: Column(

@@ -55,10 +55,15 @@ class BalanceCard extends StatelessWidget {
     this.statusLabel,
     this.loading = false,
     this.frozenLabel,
+    this.summary,
     super.key,
   });
 
   final String label;
+
+  /// The exact last-30-days in/out, shown under the account details. Null
+  /// hides the line.
+  final HomeFlowSummary? summary;
 
   /// Set when the account is frozen: the card takes a cool frost tint and
   /// edge and shows this label with a lock. Null leaves the card unchanged.
@@ -105,6 +110,20 @@ class BalanceCard extends StatelessWidget {
     final muted = theme.textTheme.bodyMedium?.copyWith(
       color: colors.onNavyMuted,
     );
+    final bank = bankName;
+    final flow = summary;
+    final moneyIn = flow == null
+        ? null
+        : formatApiAmount(flow.moneyIn, currency: 'NGN');
+    final moneyOut = flow == null
+        ? null
+        : formatApiAmount(flow.moneyOut, currency: 'NGN');
+    final dark = theme.brightness == Brightness.dark;
+    final sideBySide =
+        account != null &&
+        name != null &&
+        bank != null &&
+        MediaQuery.textScalerOf(context).scale(1) <= 1.3;
 
     return Container(
       width: double.infinity,
@@ -123,8 +142,15 @@ class BalanceCard extends StatelessWidget {
               ),
             ),
       decoration: BoxDecoration(
-        color: BocColors.navy,
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [BocColors.navy2, BocColors.navy],
+        ),
         borderRadius: BorderRadius.circular(BocRadius.md),
+        border: dark
+            ? Border.all(color: colors.onNavyMuted.withValues(alpha: 0.20))
+            : null,
       ),
       child: Stack(
         children: [
@@ -150,6 +176,23 @@ class BalanceCard extends StatelessWidget {
                   'assets/img/wallet_noise.png',
                   repeat: ImageRepeat.repeat,
                   filterQuality: FilterQuality.none,
+                ),
+              ),
+            ),
+          ),
+          Positioned.fill(
+            child: ExcludeSemantics(
+              child: LayoutBuilder(
+                builder: (context, box) => Align(
+                  alignment: Alignment.bottomRight,
+                  child: SvgPicture.asset(
+                    'assets/svg/cheetah_silhouette.svg',
+                    height: box.maxHeight * 0.45,
+                    colorFilter: ColorFilter.mode(
+                      colors.onNavy,
+                      BlendMode.srcIn,
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -186,6 +229,44 @@ class BalanceCard extends StatelessWidget {
                           ),
                         ),
                       ),
+                    if (tier != null) ...[
+                      const Spacer(),
+                      Padding(
+                        padding: const EdgeInsets.only(right: BocSpace.xs),
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: colors.onNavy.withValues(alpha: 0.10),
+                            borderRadius: BorderRadius.circular(BocRadius.sm),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: BocSpace.xs,
+                              vertical: BocSpace.xxs,
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                // "Tier N" beside it already names the tier.
+                                ExcludeSemantics(
+                                  child: BocTierBadge(
+                                    tier: tier,
+                                    isActive: true,
+                                    size: 16,
+                                  ),
+                                ),
+                                const SizedBox(width: BocSpace.xxs),
+                                Text(
+                                  'Tier $tier',
+                                  style: theme.textTheme.labelMedium?.copyWith(
+                                    color: BocColors.goldLight,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
                 if (frozen != null)
@@ -258,95 +339,133 @@ class BalanceCard extends StatelessWidget {
                 ),
                 Padding(
                   padding: const EdgeInsets.only(right: BocSpace.xs),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                      if (account != null)
+                        Row(
                           children: [
-                            if (account != null)
-                              Row(
-                                children: [
-                                  Flexible(
-                                    child: Text(
-                                      account,
-                                      style: theme.textTheme.titleSmall
-                                          ?.copyWith(
-                                            color: colors.onNavy,
-                                            fontWeight: FontWeight.w700,
-                                          )
-                                          .figures,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                                  if (onCopyAccountNumber != null)
-                                    IconButton(
-                                      tooltip: 'Copy account number',
-                                      onPressed: onCopyAccountNumber,
-                                      visualDensity: VisualDensity.compact,
-                                      icon: SvgPicture.asset(
-                                        'assets/svg/copy.svg',
-                                        width: 18,
-                                        height: 18,
-                                      ),
-                                    ),
-                                ],
+                            Flexible(
+                              child: Text(
+                                account,
+                                style: theme.textTheme.titleSmall
+                                    ?.copyWith(
+                                      color: colors.onNavy,
+                                      fontWeight: FontWeight.w700,
+                                    )
+                                    .figures,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                               ),
-                            if (note != null)
-                              Text(
-                                note,
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: colors.onNavyMuted,
-                                ),
-                              ),
-                            if (status != null)
-                              Text(
-                                status,
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: BocColors.goldLight,
+                            ),
+                            if (onCopyAccountNumber != null)
+                              IconButton(
+                                tooltip: 'Copy account number',
+                                onPressed: onCopyAccountNumber,
+                                visualDensity: VisualDensity.compact,
+                                icon: SvgPicture.asset(
+                                  'assets/svg/copy.svg',
+                                  width: 18,
+                                  height: 18,
                                 ),
                               ),
                           ],
                         ),
-                      ),
-                      if (tier != null) ...[
-                        const SizedBox(width: BocSpace.xs),
-                        // "Tier N" beside it already names the tier.
-                        ExcludeSemantics(
-                          child: BocTierBadge(tier: tier, isActive: true),
-                        ),
-                        const SizedBox(width: BocSpace.xs),
+                      if (note != null)
                         Text(
-                          'Tier $tier',
-                          style: theme.textTheme.titleSmall?.copyWith(
+                          note,
+                          style: theme.textTheme.bodySmall?.copyWith(
                             color: colors.onNavyMuted,
                           ),
                         ),
-                      ],
+                      if (status != null)
+                        Text(
+                          status,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: BocColors.goldLight,
+                          ),
+                        ),
                     ],
                   ),
                 ),
-                if (account != null && name != null)
+                if (sideBySide)
                   Text(
-                    name,
+                    '$name · $bank',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: colors.onNavy,
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                  ),
-                // Under the tier row so a long bank name has the full width.
-                if (account != null && bankName != null)
-                  Text(
-                    bankName!,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: colors.onNavyMuted,
+                  )
+                else ...[
+                  if (account != null && name != null)
+                    Text(
+                      name,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colors.onNavy,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                  if (account != null && bank != null)
+                    Text(
+                      bank,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colors.onNavyMuted,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                ],
+                if (moneyIn != null && moneyOut != null) ...[
+                  const SizedBox(height: BocSpace.xs),
+                  Padding(
+                    padding: const EdgeInsets.only(right: BocSpace.xs),
+                    child: Semantics(
+                      container: true,
+                      excludeSemantics: true,
+                      label: hidden
+                          ? 'Last 30 days: amounts hidden'
+                          : 'Last 30 days: money in $moneyIn, money out '
+                                '$moneyOut',
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Divider(
+                            height: 1,
+                            thickness: 1,
+                            color: colors.onNavyMuted.withValues(alpha: 0.25),
+                          ),
+                          const SizedBox(height: BocSpace.xs),
+                          Wrap(
+                            spacing: BocSpace.sm,
+                            runSpacing: BocSpace.xxs,
+                            children: [
+                              Text(
+                                'Last 30 days',
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: colors.onNavyMuted,
+                                ),
+                              ),
+                              Text(
+                                '↓ In ${hidden ? '₦ ••••••' : moneyIn}',
+                                style: theme.textTheme.bodySmall
+                                    ?.copyWith(color: colors.onNavy)
+                                    .figures,
+                              ),
+                              Text(
+                                '↑ Out ${hidden ? '₦ ••••••' : moneyOut}',
+                                style: theme.textTheme.bodySmall
+                                    ?.copyWith(color: colors.onNavy)
+                                    .figures,
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
+                ],
               ],
             ),
           ),
