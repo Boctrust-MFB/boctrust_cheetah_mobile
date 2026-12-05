@@ -77,13 +77,19 @@ class ExistingCustomerFlowState extends Equatable {
 
   /// The action Home should show: Home's own, unless this session's flow has
   /// already moved past it (a code was sent, or the customer was sent to a
-  /// branch), so a dismissed sheet reopens where the customer left off.
+  /// branch), so a dismissed sheet reopens where the customer left off. Once
+  /// the link is done this session, Home's action is stale until its
+  /// accounts refresh lands, so there is nothing to show. A branch referral
+  /// from Core always wins over this session's code step.
   ExistingCustomerAction? effectiveAction(ExistingCustomerAction? homeAction) {
     if (homeAction == null) return null;
     return switch (step) {
+      ExistingCustomerStep.linked || ExistingCustomerStep.alreadySetUp => null,
       ExistingCustomerStep.visitBranch ||
       ExistingCustomerStep.unmatched => ExistingCustomerAction.visitBranch,
-      ExistingCustomerStep.otp when otpDestination != null =>
+      ExistingCustomerStep.otp
+          when otpDestination != null &&
+              homeAction != ExistingCustomerAction.visitBranch =>
         ExistingCustomerAction.verifyOtp,
       _ => homeAction,
     };

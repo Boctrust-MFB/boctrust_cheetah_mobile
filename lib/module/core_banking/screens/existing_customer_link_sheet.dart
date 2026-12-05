@@ -149,6 +149,10 @@ class _ExistingCustomerLinkSheetState
     return left.isNegative ? Duration.zero : left;
   }
 
+  /// Whole seconds left, rounded up, so a fresh 60 s wait reads "60s".
+  static int _wholeSeconds(Duration left) =>
+      (left.inMilliseconds + 999) ~/ 1000;
+
   /// Ticks once a second while a resend is still waiting.
   void _syncResendTimer(DateTime? availableAt) {
     _resendTimer?.cancel();
@@ -202,10 +206,12 @@ class _ExistingCustomerLinkSheetState
     if (mounted) ResponseHandler.showSuccess('Account number copied.');
   }
 
+  /// Goes through the KYC tiers screen, which checks contacts and whether a
+  /// BVN check is already pending before it opens the capture screen.
   void _verifyBvn() {
     final navigator = Navigator.of(context);
     _close();
-    unawaited(navigator.pushNamed(AppRoutes.tier1Bvn));
+    unawaited(navigator.pushNamed(AppRoutes.tierOverview));
   }
 
   @override
@@ -421,6 +427,7 @@ class _ExistingCustomerLinkSheetState
     ).hasMatch(_codeController.text);
     final resendLeft = _resendLeft(flow.resendAvailableAt);
     final waiting = resendLeft > Duration.zero;
+    final resendLabel = destination == null ? 'Send me a code' : 'Resend code';
     final contact = flow.otpChannel?.toLowerCase() == 'email'
         ? 'email'
         : 'phone';
@@ -450,18 +457,13 @@ class _ExistingCustomerLinkSheetState
             onPressed: complete && !busy ? _verify : null,
           ),
           const SizedBox(height: BocSpace.xxs),
-          if (destination == null)
-            BocTextButton(
-              label: 'Send me a code',
-              onPressed: busy || waiting ? null : _flow.resend,
-            )
-          else
-            BocTextButton(
-              label: waiting
-                  ? 'Resend code in ${resendLeft.inSeconds + 1}s'
-                  : 'Resend code',
-              onPressed: busy || waiting ? null : _flow.resend,
-            ),
+          BocTextButton(
+            label: waiting
+                ? '$resendLabel in ${_wholeSeconds(resendLeft)}s'
+                : resendLabel,
+            onPressed: busy || waiting ? null : _flow.resend,
+          ),
+          const SizedBox(height: BocSpace.xxs),
           notNow,
         ],
       ),

@@ -76,8 +76,9 @@ class CoreExistingCustomerService {
     {'otpCode': otpCode},
   );
 
-  /// The paths carry no identifier, but the template is still passed so the
-  /// logger never sees a request body.
+  /// The paths carry no identifier, but the template is still passed so
+  /// production logs never show a request body (or the OTP code). Debug and
+  /// staging builds log everything, including the body and the token.
   Future<ExistingCustomerOutcome> _write(
     _Call call,
     String path,
