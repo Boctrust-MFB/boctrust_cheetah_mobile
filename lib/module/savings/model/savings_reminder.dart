@@ -14,6 +14,10 @@ enum ContributionReminderChoice {
   final String label;
 }
 
+/// The choice for a plan the user never set on this device. Being on by
+/// default means a new device reminds the user without anything copied over.
+const defaultContributionReminderChoice = ContributionReminderChoice.morningOf;
+
 /// A reminder the planner wants scheduled.
 class SavingsReminder {
   const SavingsReminder({
@@ -87,9 +91,13 @@ class SavingsReminderRecord {
     required this.entries,
     required this.choices,
     required this.fundingSpent,
+    this.unsetMeansOff = false,
   });
 
-  static const version = 1;
+  static const version = 2;
+
+  /// Version 1 stored nothing for Off, so its unlisted plans mean Off.
+  static const _offByDefaultVersion = 1;
   static const empty = SavingsReminderRecord(
     entries: [],
     choices: {},
@@ -98,14 +106,25 @@ class SavingsReminderRecord {
 
   final List<SavingsReminderEntry> entries;
 
-  /// Per plan; a plan not listed is off.
+  /// Per plan. A plan not listed uses [defaultContributionReminderChoice],
+  /// unless [unsetMeansOff].
   final Map<String, ContributionReminderChoice> choices;
+
+  /// Read from a version 1 record: unlisted plans are Off. Kept until a sync
+  /// writes an explicit Off for each of them.
+  final bool unsetMeansOff;
+
+  ContributionReminderChoice choiceFor(String planId) =>
+      choices[planId] ??
+      (unsetMeansOff
+          ? ContributionReminderChoice.off
+          : defaultContributionReminderChoice);
 
   /// Plans whose one funding reminder has been used.
   final Set<String> fundingSpent;
 
   Map<String, Object?> toJson() => {
-    'version': version,
+    'version': unsetMeansOff ? _offByDefaultVersion : version,
     'entries': [for (final e in entries) e.toJson()],
     'choices': {for (final c in choices.entries) c.key: c.value.name},
     'fundingSpent': fundingSpent.toList(),
@@ -113,7 +132,9 @@ class SavingsReminderRecord {
 
   /// A wrong version or unreadable record is an empty one.
   static SavingsReminderRecord fromJson(Object? json) {
-    if (json is! Map || json['version'] != version) return empty;
+    if (json is! Map) return empty;
+    final stored = json['version'];
+    if (stored != version && stored != _offByDefaultVersion) return empty;
     final rawEntries = json['entries'];
     final rawChoices = json['choices'];
     final rawSpent = json['fundingSpent'];
@@ -143,6 +164,7 @@ class SavingsReminderRecord {
       entries: entries,
       choices: choices,
       fundingSpent: spent,
+      unsetMeansOff: stored == _offByDefaultVersion,
     );
   }
 }

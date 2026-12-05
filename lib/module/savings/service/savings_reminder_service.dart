@@ -22,7 +22,8 @@ final savingsReminderServiceProvider = Provider<SavingsReminderService>(
   SavingsReminderService.new,
 );
 
-/// The signed-in user's stored choice for [planId]; off when none.
+/// The signed-in user's choice for [planId], or the default when none is
+/// stored.
 final contributionReminderChoiceProvider = FutureProvider.autoDispose
     .family<ContributionReminderChoice, String>((ref, planId) async {
       final userId = ref.watch(
@@ -32,7 +33,7 @@ final contributionReminderChoiceProvider = FutureProvider.autoDispose
       final record = await ref
           .read(secureStorageProvider)
           .readSavingsReminders(userId);
-      return record.choices[planId] ?? ContributionReminderChoice.off;
+      return record.choiceFor(planId);
     });
 
 /// Keeps the pending savings reminders in step with Core's plans. Every
@@ -60,18 +61,15 @@ class SavingsReminderService {
       if (userId == null) return;
       final storage = _ref.read(secureStorageProvider);
       final record = await storage.readSavingsReminders(userId);
-      final choices = {...record.choices};
-      if (choice == ContributionReminderChoice.off) {
-        choices.remove(planId);
-      } else {
-        choices[planId] = choice;
-      }
+      // Off is stored too: an unlisted plan gets the default, which is on.
+      final choices = {...record.choices, planId: choice};
       await storage.writeSavingsReminders(
         userId,
         SavingsReminderRecord(
           entries: record.entries,
           choices: choices,
           fundingSpent: record.fundingSpent,
+          unsetMeansOff: record.unsetMeansOff,
         ),
       );
     });
@@ -185,6 +183,7 @@ class SavingsReminderService {
           entries: const [],
           choices: record.choices,
           fundingSpent: spent,
+          unsetMeansOff: record.unsetMeansOff,
         ),
       );
       return;
@@ -210,9 +209,15 @@ class SavingsReminderService {
         if (plan.status == SavingsPlanStatus.pendingFunding) plan.id,
     };
     spent.removeWhere((id) => !awaitingFunding.contains(id));
+    // Drops choices for plans that are gone. An older record's unlisted
+    // plans meant Off, so they are written as Off rather than defaulted.
     final choices = {
       for (final c in record.choices.entries)
         if (planIds.contains(c.key)) c.key: c.value,
+      if (record.unsetMeansOff)
+        for (final id in planIds)
+          if (!record.choices.containsKey(id))
+            id: ContributionReminderChoice.off,
     };
 
     final planned = plannedSavingsReminders(

@@ -663,9 +663,9 @@ extension SavingsPlanScreens on FlowPageState {
   }
 
   Widget _contributionReminderRow(SavingsPlan plan) {
-    final choice =
-        ref.watch(contributionReminderChoiceProvider(plan.id)).value ??
-        ContributionReminderChoice.off;
+    // Null until the stored choice is read; the row is not tappable before
+    // then, so a pick is never compared against a guess.
+    final choice = ref.watch(contributionReminderChoiceProvider(plan.id)).value;
     final theme = Theme.of(context);
     return Material(
       color: context.bocColors.surface,
@@ -673,9 +673,11 @@ extension SavingsPlanScreens on FlowPageState {
       clipBehavior: Clip.antiAlias,
       child: ListTile(
         title: Text('Contribution reminder', style: theme.textTheme.bodySmall),
-        subtitle: Text(choice.label, style: theme.textTheme.titleSmall),
+        subtitle: Text(choice?.label ?? '', style: theme.textTheme.titleSmall),
         trailing: const Icon(IconsaxPlusLinear.arrow_right_3, size: 18),
-        onTap: () => _chooseContributionReminder(plan, choice),
+        onTap: choice == null
+            ? null
+            : () => _chooseContributionReminder(plan, choice),
       ),
     );
   }

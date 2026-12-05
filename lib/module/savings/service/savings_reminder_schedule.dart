@@ -94,7 +94,7 @@ List<SavingsReminder> plannedSavingsReminders(
 
     if (plan.status == SavingsPlanStatus.active &&
         plan.type == SavingsProductType.smartSave) {
-      final choice = choices[plan.id] ?? ContributionReminderChoice.off;
+      final choice = choices[plan.id] ?? defaultContributionReminderChoice;
       final frequency = plan.saveFrequency;
       if (choice == ContributionReminderChoice.off || frequency == null) {
         continue;
