@@ -31,6 +31,58 @@ String? _text(Object? value) {
   return text.isEmpty ? null : text;
 }
 
+/// What Core wants the customer to do about an account that already exists
+/// at the bank, from `existingCustomer.action`.
+enum ExistingCustomerAction {
+  confirmAccounts('confirm_accounts'),
+  verifyOtp('verify_otp'),
+  visitBranch('visit_branch');
+
+  const ExistingCustomerAction(this.wireValue);
+  final String wireValue;
+
+  /// Null, missing and unknown values are all null: no prompt.
+  static ExistingCustomerAction? parse(Object? value) {
+    for (final action in values) {
+      if (action.wireValue == value) return action;
+    }
+    return null;
+  }
+}
+
+/// An account the customer already holds at the bank, from
+/// `existingAccounts`. The schema is not published, so only the product
+/// name and a number are required. The number is kept exactly as sent (full
+/// or already masked); the UI masks it.
+class ExistingBankAccount extends Equatable {
+  const ExistingBankAccount({
+    required this.productName,
+    required this.accountNumber,
+    this.status,
+  });
+
+  final String productName;
+  final String accountNumber;
+  final String? status;
+
+  /// A row without a product name or any number is dropped (null).
+  static ExistingBankAccount? tryParse(Object? json) {
+    if (json is! Map) return null;
+    final productName = _text(json['productName']);
+    final number =
+        _text(json['accountNumber']) ?? _text(json['maskedAccountNumber']);
+    if (productName == null || number == null) return null;
+    return ExistingBankAccount(
+      productName: productName,
+      accountNumber: number,
+      status: _text(json['status']),
+    );
+  }
+
+  @override
+  List<Object?> get props => [productName, accountNumber, status];
+}
+
 enum CoreAccountStatus {
   active('active'),
   frozen('frozen'),
@@ -139,6 +191,8 @@ class CustomerBankAccountsData extends Equatable {
   const CustomerBankAccountsData({
     required this.accounts,
     this.missingProducts = const [],
+    this.existingCustomerAction,
+    this.existingAccounts,
   });
 
   factory CustomerBankAccountsData.fromJson(Object? json) {
@@ -155,6 +209,8 @@ class CustomerBankAccountsData extends Equatable {
       counts.update(account.accountNumber, (n) => n + 1, ifAbsent: () => 1);
     }
     final missing = json['missingProducts'];
+    final existingCustomer = json['existingCustomer'];
+    final existing = json['existingAccounts'];
     return CustomerBankAccountsData(
       accounts: List.unmodifiable(
         parsed.where((account) => counts[account.accountNumber] == 1),
@@ -164,11 +220,33 @@ class CustomerBankAccountsData extends Equatable {
             .map(MissingBankProduct.tryParse)
             .whereType<MissingBankProduct>(),
       ),
+      existingCustomerAction: existingCustomer is Map
+          ? ExistingCustomerAction.parse(existingCustomer['action'])
+          : null,
+      // An explicit null (or any non-list) means BankOne was unreachable; an
+      // absent key means there is nothing to report.
+      existingAccounts: !json.containsKey('existingAccounts')
+          ? const []
+          : existing is List
+          ? List.unmodifiable(
+              existing
+                  .map(ExistingBankAccount.tryParse)
+                  .whereType<ExistingBankAccount>(),
+            )
+          : null,
     );
   }
 
   final List<CustomerBankAccount> accounts;
   final List<MissingBankProduct> missingProducts;
+
+  /// The step Core wants taken to link an existing bank customer, or null
+  /// when there is nothing to prompt.
+  final ExistingCustomerAction? existingCustomerAction;
+
+  /// Accounts held at the bank before linking. Null means BankOne could not
+  /// be reached; an empty list means there are none.
+  final List<ExistingBankAccount>? existingAccounts;
 
   /// This data with [account] replacing the row that has its account number;
   /// unchanged when no row matches.
@@ -181,6 +259,8 @@ class CustomerBankAccountsData extends Equatable {
                 : existing,
         ]),
         missingProducts: missingProducts,
+        existingCustomerAction: existingCustomerAction,
+        existingAccounts: existingAccounts,
       );
 
   /// The single Flex account in any status, or null when it is absent or
@@ -201,5 +281,10 @@ class CustomerBankAccountsData extends Equatable {
   }
 
   @override
-  List<Object?> get props => [accounts, missingProducts];
+  List<Object?> get props => [
+    accounts,
+    missingProducts,
+    existingCustomerAction,
+    existingAccounts,
+  ];
 }

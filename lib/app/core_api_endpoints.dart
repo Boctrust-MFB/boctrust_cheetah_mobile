@@ -6,6 +6,12 @@ abstract final class CoreApiEndpoints {
   static const bankAccounts = '/me/bank-accounts';
   static const bankProducts = '/bank-products';
 
+  /// Existing-customer linking. None of these paths carry an identifier.
+  static const existingCustomerLookup = '/me/existing-customer/lookup';
+  static const existingCustomerConfirm = '/me/existing-customer/confirm';
+  static const existingCustomerOtpResend = '/me/existing-customer/otp/resend';
+  static const existingCustomerOtpVerify = '/me/existing-customer/otp/verify';
+
   /// Re-syncs the caller's KYC tier onto their Core accounts. No body; safe
   /// to call at any time, 404 before any account is opened.
   static const customerTier = '/me/customer-biodata/tier';
