@@ -247,77 +247,67 @@ extension HomeScreenParts on FlowPageState {
               section,
             ],
             const SizedBox(height: BocSpace.sm),
-            Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: BocSpace.xs,
-                vertical: BocSpace.sm,
-              ),
-              decoration: BoxDecoration(
-                color: colors.surface,
-                borderRadius: BorderRadius.circular(BocRadius.md),
-              ),
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final actions = <Widget>[
-                    if (ref
-                        .watch(
-                          featureAvailabilityProvider(
-                            FeatureCapability.scanToPay,
-                          ),
-                        )
-                        .isAvailable)
-                      QuickAction(
-                        icon: IconsaxPlusLinear.scan_barcode,
-                        label: 'Scan',
-                        semanticLabel: 'Scan to pay',
-                        background: colors.flexContainer,
-                        foreground: colors.goldStrong,
-                        onTap: openScanToPay,
-                      ),
-                    for (final (icon, label, screen) in const [
-                      (IconsaxPlusLinear.add, 'Add money', AppRoutes.addMoney),
-                      (IconsaxPlusLinear.send_2, 'Send', AppRoutes.sendHub),
-                      (BocIcons.savings, 'Save', AppRoutes.savingsHub),
-                      (
-                        IconsaxPlusLinear.receipt_item,
-                        'Pay',
-                        AppRoutes.paymentsHub,
-                      ),
-                    ])
-                      QuickAction(
-                        icon: icon,
-                        label: label,
-                        background: colors.smartSaveContainer,
-                        foreground: theme.brightness == Brightness.dark
-                            ? colors.textPrimary
-                            : BocColors.navy,
-                        onTap: () {
-                          if (screen == AppRoutes.sendHub &&
-                              transfersPaused(context, ref)) {
-                            return;
-                          }
-                          go(screen);
-                        },
-                      ),
-                  ];
-                  if (MediaQuery.textScalerOf(context).scale(1) > 1.3) {
-                    final width = constraints.maxWidth / 2;
-                    return Wrap(
-                      runSpacing: BocSpace.sm,
-                      children: [
-                        for (final action in actions)
-                          SizedBox(width: width, child: action),
-                      ],
-                    );
-                  }
-                  return Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final actions = <Widget>[
+                  if (ref
+                      .watch(
+                        featureAvailabilityProvider(
+                          FeatureCapability.scanToPay,
+                        ),
+                      )
+                      .isAvailable)
+                    QuickAction(
+                      icon: IconsaxPlusLinear.scan_barcode,
+                      label: 'Scan',
+                      semanticLabel: 'Scan to pay',
+                      background: colors.flexContainer,
+                      foreground: colors.goldStrong,
+                      onTap: openScanToPay,
+                    ),
+                  for (final (icon, label, screen) in const [
+                    (IconsaxPlusLinear.add, 'Add money', AppRoutes.addMoney),
+                    (IconsaxPlusLinear.send_2, 'Send', AppRoutes.sendHub),
+                    (BocIcons.savings, 'Save', AppRoutes.savingsHub),
+                    (
+                      IconsaxPlusLinear.receipt_item,
+                      'Pay',
+                      AppRoutes.paymentsHub,
+                    ),
+                  ])
+                    QuickAction(
+                      icon: icon,
+                      label: label,
+                      background: colors.smartSaveContainer,
+                      foreground: theme.brightness == Brightness.dark
+                          ? colors.textPrimary
+                          : BocColors.navy,
+                      onTap: () {
+                        if (screen == AppRoutes.sendHub &&
+                            transfersPaused(context, ref)) {
+                          return;
+                        }
+                        go(screen);
+                      },
+                    ),
+                ];
+                if (MediaQuery.textScalerOf(context).scale(1) > 1.3) {
+                  final width = constraints.maxWidth / 2;
+                  return Wrap(
+                    runSpacing: BocSpace.sm,
                     children: [
-                      for (final action in actions) Expanded(child: action),
+                      for (final action in actions)
+                        SizedBox(width: width, child: action),
                     ],
                   );
-                },
-              ),
+                }
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (final action in actions) Expanded(child: action),
+                  ],
+                );
+              },
             ),
             if (notices.isNotEmpty) ...[
               const SizedBox(height: BocSpace.sm),

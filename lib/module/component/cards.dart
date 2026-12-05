@@ -643,7 +643,7 @@ class QuickAction extends StatelessWidget {
       onTap: onTap,
       excludeSemantics: true,
       child: InkWell(
-        borderRadius: BorderRadius.circular(BocRadius.sm),
+        borderRadius: BorderRadius.circular(BocRadius.md),
         onTap: onTap,
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 72, minWidth: 56),
@@ -655,11 +655,14 @@ class QuickAction extends StatelessWidget {
                 DecoratedBox(
                   decoration: BoxDecoration(
                     color: background,
-                    borderRadius: BorderRadius.circular(BocRadius.sm),
+                    borderRadius: BorderRadius.circular(BocRadius.md),
+                    border: Theme.of(context).brightness == Brightness.dark
+                        ? Border.all(color: context.bocColors.border)
+                        : null,
                   ),
                   child: SizedBox.square(
-                    dimension: 48,
-                    child: Icon(icon, color: foreground, size: 24),
+                    dimension: 56,
+                    child: Icon(icon, color: foreground, size: 26),
                   ),
                 ),
                 const SizedBox(height: BocSpace.xs),
