@@ -1,7 +1,7 @@
 name: boctrust_savings_loan
 description: Cheetah savings and payments Flutter application.
 publish_to: 'none'
-version: 1.0.0+2
+version: 1.0.0+3
 
 environment:
   sdk: ^3.12.2

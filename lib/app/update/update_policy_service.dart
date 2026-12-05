@@ -7,10 +7,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import '../../helper/fcm_service.dart';
+import '../../utils/auth_input.dart';
 import 'update_policy.dart';
 
 const String _policyKey = 'app_update_policy_v1';
 const String _scanPromoKey = 'scan_to_pay_promo_enabled';
+const String _storeReviewKey = 'store_review_login_v1';
 const String _defaultPolicyJson =
     '{"android":{"enabled":false},"ios":{"enabled":false}}';
 
@@ -46,6 +48,7 @@ class UpdatePolicyService {
       await config.setDefaults({
         _policyKey: _defaultPolicyJson,
         _scanPromoKey: false,
+        _storeReviewKey: _defaultPolicyJson,
       });
       await config.setConfigSettings(
         RemoteConfigSettings(
@@ -91,6 +94,41 @@ class UpdatePolicyService {
       return config.getBool(_scanPromoKey);
     } catch (_) {
       return false;
+    }
+  }
+
+  /// The device token to send instead of this phone's own when the store
+  /// review login is switched on for this platform and [identifier] (already
+  /// normalised) is the review account. Null means use the phone's own token.
+  Future<String?> storeReviewDeviceToken(String identifier) async {
+    if (!firebaseReady || kIsWeb) return null;
+    final platformKey = switch (defaultTargetPlatform) {
+      TargetPlatform.android => 'android',
+      TargetPlatform.iOS => 'ios',
+      _ => null,
+    };
+    if (platformKey == null) return null;
+    try {
+      final config = await _config();
+      try {
+        await config.fetchAndActivate().timeout(const Duration(seconds: 4));
+      } catch (_) {
+        // Fall back to already-active (cached or default) values.
+      }
+      final decoded = _decode(config.getString(_storeReviewKey));
+      if (decoded is! Map) return null;
+      final entry = decoded[platformKey];
+      if (entry is! Map || entry['enabled'] != true) return null;
+      final reviewIdentifier = entry['identifier'];
+      final token = entry['deviceToken'];
+      if (reviewIdentifier is! String || token is! String) return null;
+      if (token.trim().length < 8) return null;
+      if (normalizeIdentifier(reviewIdentifier.trim()) != identifier) {
+        return null;
+      }
+      return token.trim();
+    } catch (_) {
+      return null;
     }
   }
 

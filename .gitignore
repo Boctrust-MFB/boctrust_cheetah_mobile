@@ -74,3 +74,9 @@ test/
 integration_test/
 test_driver/
 *_test.dart
+
+# Generated App Store screenshots, previews, prompts, and download archives
+/output/ios-screenshots/
+/output/ipad-screenshots/
+/output/BOCTRUST-iOS-screenshots.zip
+/output/BOCTRUST-iPad-screenshots.zip
