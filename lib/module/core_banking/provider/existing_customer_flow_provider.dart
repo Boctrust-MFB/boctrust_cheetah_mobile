@@ -211,8 +211,13 @@ class ExistingCustomerFlowController extends Notifier<ExistingCustomerFlowState>
         ExistingCustomerAction.visitBranch => ExistingCustomerStep.visitBranch,
       };
 
+  /// Whether this user action already followed an action found by a reload.
+  /// A second follow would loop, so it ends in `uncertain`.
+  bool _followed = false;
+
   /// Holds [inFlight] for the whole of [work], reloads included.
   Future<void> _run(int token, Future<void> Function() work) async {
+    _followed = false;
     state = state.copyWith(inFlight: true, clearNotice: true);
     try {
       await work();
@@ -333,6 +338,11 @@ class ExistingCustomerFlowController extends Notifier<ExistingCustomerFlowState>
     }
     final action = data.existingCustomerAction;
     if (followAction && action != null) {
+      if (_followed) {
+        state = state.copyWith(step: ExistingCustomerStep.uncertain);
+        return;
+      }
+      _followed = true;
       await _enter(token, action);
       return;
     }
