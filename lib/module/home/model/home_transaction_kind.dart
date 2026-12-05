@@ -44,7 +44,7 @@ final _matchersByKind = [
     (
       kind,
       RegExp(
-        '\\b(?:${words.map(RegExp.escape).join('|')})\\b',
+        '\\b(?:${words.map(RegExp.escape).join('|')})s?\\b',
         caseSensitive: false,
       ),
     ),
@@ -72,7 +72,9 @@ String cleanNarration(String narration) {
     final inner = match.group(1)!;
     final digits = RegExp(r'\d').allMatches(inner).length;
     if (inner.isNotEmpty && digits * 2 >= inner.length) {
-      return narration.substring(0, match.start).trim();
+      final cleaned = narration.substring(0, match.start).trim();
+      // A narration that is only the group keeps its text.
+      return cleaned.isEmpty ? narration.trim() : cleaned;
     }
   }
   return narration.trim();

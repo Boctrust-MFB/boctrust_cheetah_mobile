@@ -96,13 +96,19 @@ class HomeSendToRow extends ConsumerWidget {
   }
 }
 
-String _initials(String name) => name
-    .trim()
-    .split(RegExp(r'\s+'))
-    .where((word) => word.isNotEmpty)
-    .take(2)
-    .map((word) => word[0].toUpperCase())
-    .join();
+String _initials(String name) {
+  final letters = RegExp('[A-Za-z]');
+  final initials = name
+      .trim()
+      .split(RegExp(r'\s+'))
+      .where(
+        (word) => word.isNotEmpty && letters.hasMatch(word.characters.first),
+      )
+      .take(2)
+      .map((word) => word.characters.first.toUpperCase())
+      .join();
+  return initials.isEmpty ? '#' : initials;
+}
 
 String _firstWord(String name) => name.trim().split(RegExp(r'\s+')).first;
 

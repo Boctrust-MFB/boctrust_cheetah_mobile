@@ -119,11 +119,9 @@ class BalanceCard extends StatelessWidget {
         ? null
         : formatApiAmount(flow.moneyOut, currency: 'NGN');
     final dark = theme.brightness == Brightness.dark;
-    final sideBySide =
-        account != null &&
-        name != null &&
-        bank != null &&
-        MediaQuery.textScalerOf(context).scale(1) <= 1.3;
+    final identityStyle = theme.textTheme.bodySmall?.copyWith(
+      color: colors.onNavy,
+    );
 
     return Container(
       width: double.infinity,
@@ -393,35 +391,56 @@ class BalanceCard extends StatelessWidget {
                     ],
                   ),
                 ),
-                if (sideBySide)
-                  Text(
-                    '$name · $bank',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: colors.onNavy,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  )
-                else ...[
-                  if (account != null && name != null)
-                    Text(
-                      name,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: colors.onNavy,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  if (account != null && bank != null)
-                    Text(
-                      bank,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: colors.onNavyMuted,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                ],
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    // One line when "Name · Bank" fits, else two as before.
+                    final joined =
+                        account != null && name != null && bank != null
+                        ? '$name · $bank'
+                        : null;
+                    final fits =
+                        joined != null &&
+                        (TextPainter(
+                              text: TextSpan(
+                                text: joined,
+                                style: identityStyle,
+                              ),
+                              textDirection: Directionality.of(context),
+                              textScaler: MediaQuery.textScalerOf(context),
+                              maxLines: 1,
+                            )..layout(maxWidth: constraints.maxWidth)).width <=
+                            constraints.maxWidth;
+                    if (fits) {
+                      return Text(
+                        joined,
+                        style: identityStyle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      );
+                    }
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (account != null && name != null)
+                          Text(
+                            name,
+                            style: identityStyle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        if (account != null && bank != null)
+                          Text(
+                            bank,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: colors.onNavyMuted,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                      ],
+                    );
+                  },
+                ),
                 if (moneyIn != null && moneyOut != null) ...[
                   const SizedBox(height: BocSpace.xs),
                   Padding(

@@ -22,6 +22,7 @@ import '../../core_banking/model/core_account_transactions.dart';
 import '../../core_banking/model/flex_balance.dart';
 import '../../core_banking/provider/core_account_activity_providers.dart';
 import '../../core_banking/provider/core_account_providers.dart';
+import '../../core_banking/provider/core_payments_providers.dart';
 import '../../core_banking/provider/existing_customer_flow_provider.dart';
 import '../../core_banking/screens/core_flow_widgets.dart';
 import '../../core_banking/screens/account_freeze_flow.dart';
@@ -117,6 +118,12 @@ extension HomeScreenParts on FlowPageState {
     final colors = context.bocColors;
     final theme = Theme.of(context);
     final wallet = _homeWalletSection(accountsState, homeState);
+    final walletHasData =
+        resolveFlexBalance(
+          core: accountsState.data,
+          wallet: homeState.data?.flexWallet,
+        ) !=
+        null;
     final notices = [
       ?existingCustomerNotice(context, existingAction),
       if (profileState.isError || tierState.isError)
@@ -161,12 +168,17 @@ extension HomeScreenParts on FlowPageState {
         ),
     ];
 
+    // Read only once the wallet section has data, so a failing wallet does
+    // not also start the rate read.
     final flexRate =
-        ref
-            .watch(
-              featureAvailabilityProvider(FeatureCapability.flexInterestView),
-            )
-            .isAvailable
+        walletHasData &&
+            ref
+                .watch(
+                  featureAvailabilityProvider(
+                    FeatureCapability.flexInterestView,
+                  ),
+                )
+                .isAvailable
         ? ref.watch(flexInterestProvider).value?.data?.ratePercent?.trim()
         : null;
     final promos = [
@@ -241,6 +253,19 @@ extension HomeScreenParts on FlowPageState {
             ref.read(customerBankAccountsProvider.notifier).load(),
             ref.read(userRestrictionsProvider.notifier).load(),
             ref.read(unreadNotificationCountProvider.notifier).load(),
+            if (ref
+                    .read(
+                      featureAvailabilityProvider(FeatureCapability.transfers),
+                    )
+                    .isAvailable &&
+                ref
+                    .read(
+                      featureAvailabilityProvider(
+                        FeatureCapability.beneficiaries,
+                      ),
+                    )
+                    .isAvailable)
+              ref.read(beneficiariesProvider.notifier).load(),
             if (accountNumber != null &&
                 ref
                     .read(
@@ -357,15 +382,11 @@ extension HomeScreenParts on FlowPageState {
               const SizedBox(height: BocSpace.sm),
               HomeNoticeList(notices: notices),
             ],
-            if (resolveFlexBalance(
-                  core: accountsState.data,
-                  wallet: homeState.data?.flexWallet,
-                ) !=
-                null) ...[
+            if (walletHasData) ...[
               HomeSendToRow(onNavigate: go),
               HomeSavingsCard(onNavigate: go),
-              HomePromoStrip(promos: promos),
             ],
+            HomePromoStrip(promos: promos),
             const SizedBox(height: BocSpace.xs),
             _homeTransactionsSection(
               accountsState.data?.flexAccount?.accountNumber,

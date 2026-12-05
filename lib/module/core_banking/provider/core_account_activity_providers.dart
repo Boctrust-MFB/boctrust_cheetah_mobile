@@ -5,6 +5,7 @@ import '../../onboarding/provider/auth_session_provider.dart';
 import '../model/core_account_summary.dart';
 import '../model/core_account_transactions.dart';
 import '../service/core_account_service.dart';
+import '../../home/provider/home_flow_summary_provider.dart';
 import 'core_account_providers.dart';
 import 'core_paged_rows.dart';
 
@@ -65,6 +66,8 @@ final refreshFlexTransactionHistoryProvider = Provider<Future<void> Function()>(
         )),
       );
     }
+
+    ref.invalidate(homeFlowSummaryProvider(accountNumber));
 
     final key = (
       accountNumber: accountNumber,

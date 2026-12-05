@@ -15,17 +15,30 @@ final homeFlowSummaryProvider = FutureProvider.autoDispose
     .family<HomeFlowSummary?, String>((ref, accountNumber) async {
       ref.watch(authSessionProvider);
       final service = ref.read(coreAccountServiceProvider);
+      // One clock for every page, so a midnight crossing cannot move the
+      // window between pages.
+      final today = DateTime.now();
       final rows = <CoreAccountTransaction>[];
+      final seen = <String>{};
+      int? firstTotal;
       for (var page = 1; page <= _maxPages; page++) {
         final result = await service.getAccountTransactions(
           accountNumber,
           CoreHistoryRange.last30Days,
           page: page,
           pageSize: _pageSize,
+          today: today,
         );
         final data = result.data;
         final info = data?.page;
         if (!result.isDone || data == null || info == null) return null;
+        // Rows posting mid-read shift pages; a changed total or a repeated
+        // row means the figures would be wrong.
+        firstTotal ??= info.total;
+        if (info.total != firstTotal) return null;
+        for (final row in data.rows) {
+          if (!seen.add(row.id)) return null;
+        }
         rows.addAll(data.rows);
         if (!info.hasMore) return summarizeFlows(rows, total: info.total);
       }
