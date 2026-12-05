@@ -41,6 +41,7 @@ import '../model/user_home_model.dart';
 import '../provider/home_flow_summary_provider.dart';
 import '../provider/home_provider.dart';
 import 'home_notices.dart';
+import 'home_promo_strip.dart';
 import 'home_savings_card.dart';
 import 'home_send_to_row.dart';
 
@@ -103,7 +104,6 @@ extension HomeScreenParts on FlowPageState {
     final firstName = profile?.firstName?.trim().isNotEmpty == true
         ? profile!.firstName!.trim()
         : 'Customer';
-    final tierSummary = tier?.currentTierSummary;
     final topTier = tier?.tiers.fold<int>(
       0,
       (highest, card) => card.tier > highest ? card.tier : highest,
@@ -159,12 +159,45 @@ extension HomeScreenParts on FlowPageState {
             }
           },
         ),
-      if (canUpgrade && tierSummary != null)
-        HomeNotice(
+    ];
+
+    final flexRate = ref
+        .watch(flexInterestProvider)
+        .value
+        ?.data
+        ?.ratePercent
+        ?.trim();
+    final promos = [
+      if (canUpgrade)
+        HomePromo(
           icon: IconsaxPlusLinear.shield_tick,
-          title: 'Complete KYC for higher limits',
-          tone: ApiStateTone.info,
-          onTap: () => Navigator.of(context).pushNamed(AppRoutes.tierOverview),
+          title: 'Upgrade to Tier ${tier.currentTier + 1}',
+          subtitle: 'Higher limits in a few steps',
+          background: colors.goldPale,
+          foreground: colors.goldStrong,
+          onTap: () => go(AppRoutes.tierOverview),
+        ),
+      if (flexRate != null && flexRate.isNotEmpty)
+        HomePromo(
+          icon: BocIcons.savings,
+          title: 'Earn $flexRate% a year on Flex',
+          // Accrual is daily but paid monthly on the Flex screen, so no
+          // "added daily" line that would contradict it.
+          subtitle: '',
+          background: colors.flexContainer,
+          foreground: colors.flexAccent,
+          onTap: () => go(AppRoutes.flexSave),
+        ),
+      if (ref
+          .watch(featureAvailabilityProvider(FeatureCapability.scanToPay))
+          .isAvailable)
+        HomePromo(
+          icon: IconsaxPlusLinear.scan_barcode,
+          title: 'Pay by scanning account details',
+          subtitle: 'Point your camera at an account number',
+          background: colors.bluePale,
+          foreground: colors.blueStrong,
+          onTap: openScanToPay,
         ),
     ];
 
@@ -329,6 +362,7 @@ extension HomeScreenParts on FlowPageState {
                 null) ...[
               HomeSendToRow(onNavigate: go),
               HomeSavingsCard(onNavigate: go),
+              HomePromoStrip(promos: promos),
             ],
             const SizedBox(height: BocSpace.xs),
             _homeTransactionsSection(
