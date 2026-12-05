@@ -42,6 +42,7 @@ import '../provider/home_flow_summary_provider.dart';
 import '../provider/home_provider.dart';
 import 'home_notices.dart';
 import 'home_savings_card.dart';
+import 'home_send_to_row.dart';
 
 /// The signed-in landing page.
 class HomeScreen extends ConsumerStatefulWidget {
@@ -325,8 +326,10 @@ extension HomeScreenParts on FlowPageState {
                   core: accountsState.data,
                   wallet: homeState.data?.flexWallet,
                 ) !=
-                null)
+                null) ...[
+              HomeSendToRow(onNavigate: go),
               HomeSavingsCard(onNavigate: go),
+            ],
             const SizedBox(height: BocSpace.xs),
             _homeTransactionsSection(
               accountsState.data?.flexAccount?.accountNumber,
