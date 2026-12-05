@@ -209,28 +209,33 @@ class BalanceCard extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    Flexible(
-                      child: Text(
-                        label,
-                        style: muted,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                    Expanded(
+                      child: Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              label,
+                              style: muted,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          const SizedBox(height: BocSpace.minTouch),
+                          if (loading)
+                            Padding(
+                              padding: const EdgeInsets.only(left: BocSpace.xs),
+                              child: SizedBox.square(
+                                dimension: 14,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: colors.onNavyMuted,
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
                     ),
-                    const SizedBox(height: BocSpace.minTouch),
-                    if (loading)
-                      Padding(
-                        padding: const EdgeInsets.only(left: BocSpace.xs),
-                        child: SizedBox.square(
-                          dimension: 14,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: colors.onNavyMuted,
-                          ),
-                        ),
-                      ),
                     if (tier != null) ...[
-                      const Spacer(),
                       Padding(
                         padding: const EdgeInsets.only(right: BocSpace.xs),
                         child: DecoratedBox(
