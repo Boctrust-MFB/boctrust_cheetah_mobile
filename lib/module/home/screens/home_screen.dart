@@ -33,6 +33,7 @@ import '../../kyc/model/kyc_contact_requirement.dart';
 import '../../notifications/provider/user_notification_providers.dart';
 import '../../onboarding/provider/auth_session_provider.dart';
 import '../../send/screens/send_screens.dart';
+import '../model/home_transaction_kind.dart';
 import '../model/user_home_model.dart';
 import '../provider/home_flow_summary_provider.dart';
 import '../provider/home_provider.dart';
@@ -555,7 +556,28 @@ extension HomeScreenParts on FlowPageState {
               child: Column(
                 children: [
                   for (final (index, row) in history.rows.take(4).indexed) ...[
-                    if (index > 0)
+                    if (_startsDay(history.rows, index))
+                      Semantics(
+                        header: true,
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(
+                            BocSpace.md,
+                            BocSpace.sm,
+                            BocSpace.md,
+                            BocSpace.xs,
+                          ),
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              _dayLabel(row.date),
+                              style: theme.textTheme.labelMedium?.copyWith(
+                                color: colors.textSecondary,
+                              ),
+                            ),
+                          ),
+                        ),
+                      )
+                    else
                       Divider(
                         height: 1,
                         indent: BocSpace.md,
@@ -574,6 +596,28 @@ extension HomeScreenParts on FlowPageState {
         ],
       ],
     );
+  }
+
+  static DateTime? _localDay(DateTime? date) {
+    final local = date?.toLocal();
+    return local == null ? null : DateTime(local.year, local.month, local.day);
+  }
+
+  /// True when the row opens a new local calendar day (or is the first).
+  static bool _startsDay(List<CoreAccountTransaction> rows, int index) =>
+      index == 0 ||
+      _localDay(rows[index].date) != _localDay(rows[index - 1].date);
+
+  static String _dayLabel(DateTime? date) {
+    final day = _localDay(date);
+    if (day == null) return 'Date unavailable';
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    if (day == today) return 'Today';
+    if (day == DateTime(today.year, today.month, today.day - 1)) {
+      return 'Yesterday';
+    }
+    return DateFormat('d MMM').format(day);
   }
 
   /// Copies the funding account number only while the session and the Home
@@ -947,7 +991,36 @@ class _HomeTransactionRow extends StatelessWidget {
         : '${credit ? '+' : '−'}$formatted';
     final date = row.date == null
         ? 'Date unavailable'
-        : DateFormat('d MMM, h:mm a').format(row.date!.toLocal());
+        : DateFormat('h:mm a').format(row.date!.toLocal());
+    final kind = classifyTransaction(row.narration, reversed: row.reversed);
+    final (icon, tile, tileInk) = switch (kind) {
+      HomeTransactionKind.charge => (
+        IconsaxPlusLinear.receipt_minus,
+        colors.warningContainer,
+        colors.warningText,
+      ),
+      HomeTransactionKind.interest => (
+        IconsaxPlusLinear.percentage_circle,
+        colors.flexContainer,
+        colors.flexAccent,
+      ),
+      _ => (
+        switch (kind) {
+          HomeTransactionKind.transfer =>
+            IconsaxPlusLinear.arrow_swap_horizontal,
+          HomeTransactionKind.airtime => IconsaxPlusLinear.mobile,
+          HomeTransactionKind.data => IconsaxPlusLinear.wifi,
+          HomeTransactionKind.bill => IconsaxPlusLinear.flash_1,
+          HomeTransactionKind.reversal => IconsaxPlusLinear.rotate_left,
+          _ =>
+            credit
+                ? IconsaxPlusLinear.arrow_down_1
+                : IconsaxPlusLinear.arrow_up,
+        },
+        credit ? colors.successContainer : colors.errorContainer,
+        credit ? colors.successText : colors.errorText,
+      ),
+    };
     return MergeSemantics(
       child: Semantics(
         button: true,
@@ -967,20 +1040,12 @@ class _HomeTransactionRow extends StatelessWidget {
               children: [
                 DecoratedBox(
                   decoration: BoxDecoration(
-                    color: credit
-                        ? colors.successContainer
-                        : colors.errorContainer,
+                    color: tile,
                     borderRadius: BorderRadius.circular(BocRadius.sm),
                   ),
                   child: SizedBox.square(
                     dimension: 40,
-                    child: Icon(
-                      credit
-                          ? IconsaxPlusLinear.arrow_down_1
-                          : IconsaxPlusLinear.arrow_up,
-                      color: credit ? colors.successText : colors.errorText,
-                      size: 20,
-                    ),
+                    child: Icon(icon, color: tileInk, size: 20),
                   ),
                 ),
                 const SizedBox(width: BocSpace.sm),
@@ -989,7 +1054,7 @@ class _HomeTransactionRow extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        row.narration ?? 'Transaction',
+                        cleanNarration(row.narration ?? 'Transaction'),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.titleSmall,
