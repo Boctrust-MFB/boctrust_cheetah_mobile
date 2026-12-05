@@ -53,8 +53,11 @@ Future<void> showExistingCustomerLinkSheet(
 void promptExistingCustomerIfNeeded(
   BuildContext context,
   WidgetRef ref,
-  ExistingCustomerAction? action,
+  ExistingCustomerAction? homeAction,
 ) {
+  final action = ref
+      .read(existingCustomerFlowProvider)
+      .effectiveAction(homeAction);
   if (action == null) return;
   // Waits until Home is on screen: its route is on top and, inside the
   // section shell (where hubs stay mounted offstage), the Home tab is the
@@ -324,11 +327,13 @@ class _ExistingCustomerLinkSheetState
               PrimaryButton(
                 label: 'Call support',
                 icon: IconsaxPlusLinear.call,
-                onPressed: () => openSupportContact(
-                  context,
-                  Uri(scheme: 'tel', path: supportPhone),
-                  'Unable to open your phone app.',
-                ),
+                onPressed: busy
+                    ? null
+                    : () => openSupportContact(
+                        context,
+                        Uri(scheme: 'tel', path: supportPhone),
+                        'Unable to open your phone app.',
+                      ),
               ),
               const SizedBox(height: BocSpace.xxs),
               BocTextButton(label: 'Close', onPressed: busy ? null : _close),
@@ -425,9 +430,7 @@ class _ExistingCustomerLinkSheetState
         colors.errorText,
       ),
       ExistingCustomerNotice.waitToResend => (
-        waiting
-            ? 'Wait ${resendLeft.inSeconds + 1}s before asking for a new code'
-            : 'Wait a moment before asking for a new code',
+        'Please wait before asking for a new code',
         colors.warningText,
       ),
       null => (null, null),

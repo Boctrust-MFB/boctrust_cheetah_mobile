@@ -22,6 +22,7 @@ import '../../core_banking/model/core_account_transactions.dart';
 import '../../core_banking/model/flex_balance.dart';
 import '../../core_banking/provider/core_account_activity_providers.dart';
 import '../../core_banking/provider/core_account_providers.dart';
+import '../../core_banking/provider/existing_customer_flow_provider.dart';
 import '../../core_banking/screens/core_flow_widgets.dart';
 import '../../core_banking/screens/account_freeze_flow.dart';
 import '../../core_banking/screens/frozen_account_banner.dart';
@@ -84,7 +85,9 @@ extension HomeScreenParts on FlowPageState {
       );
     }
     ref.watch(coreTierSyncProvider);
-    final existingAction = accountsState.data?.existingCustomerAction;
+    final existingAction = ref
+        .watch(existingCustomerFlowProvider)
+        .effectiveAction(accountsState.data?.existingCustomerAction);
     promptExistingCustomerIfNeeded(context, ref, existingAction);
     final unread = unreadState.data ?? 0;
     final restrictions = restrictionsState.data;

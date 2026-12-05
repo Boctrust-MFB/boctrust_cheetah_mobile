@@ -75,6 +75,20 @@ class ExistingCustomerFlowState extends Equatable {
   /// not prompt for the same action again.
   final ExistingCustomerAction? promptedAction;
 
+  /// The action Home should show: Home's own, unless this session's flow has
+  /// already moved past it (a code was sent, or the customer was sent to a
+  /// branch), so a dismissed sheet reopens where the customer left off.
+  ExistingCustomerAction? effectiveAction(ExistingCustomerAction? homeAction) {
+    if (homeAction == null) return null;
+    return switch (step) {
+      ExistingCustomerStep.visitBranch ||
+      ExistingCustomerStep.unmatched => ExistingCustomerAction.visitBranch,
+      ExistingCustomerStep.otp when otpDestination != null =>
+        ExistingCustomerAction.verifyOtp,
+      _ => homeAction,
+    };
+  }
+
   ExistingCustomerFlowState copyWith({
     ExistingCustomerStep? step,
     bool? inFlight,
@@ -150,6 +164,14 @@ class ExistingCustomerFlowController extends Notifier<ExistingCustomerFlowState>
   /// send nothing, and `verifyOtp` never sends a code by itself.
   Future<void> open(ExistingCustomerAction action) async {
     if (state.inFlight || state.step == _stepFor(action)) return;
+    // Already further along this session: never look up again.
+    if (action == ExistingCustomerAction.confirmAccounts &&
+        (state.step == ExistingCustomerStep.visitBranch ||
+            state.step == ExistingCustomerStep.unmatched ||
+            (state.step == ExistingCustomerStep.otp &&
+                state.otpDestination != null))) {
+      return;
+    }
     final token = beginRequest();
     await _run(token, () => _enter(token, action));
   }
@@ -291,12 +313,17 @@ class ExistingCustomerFlowController extends Notifier<ExistingCustomerFlowState>
       case ExistingCustomerStatus.otpRequired:
         final now = DateTime.now();
         final expiresIn = result.otpExpiresIn;
-        state = state.copyWith(
+        state = ExistingCustomerFlowState(
           step: ExistingCustomerStep.otp,
+          inFlight: state.inFlight,
+          preview: state.preview,
           otpChannel: result.otpChannel,
           otpDestination: result.otpDestination,
           otpExpiresAt: expiresIn == null ? null : now.add(expiresIn),
           resendAvailableAt: now.add(kExistingCustomerResendDelay),
+          flexAccountNumber: state.flexAccountNumber,
+          notice: state.notice,
+          promptedAction: ExistingCustomerAction.verifyOtp,
         );
       case ExistingCustomerStatus.linked:
         state = state.copyWith(
@@ -305,9 +332,15 @@ class ExistingCustomerFlowController extends Notifier<ExistingCustomerFlowState>
         );
         _refreshAfterLink(token, accounts: true);
       case ExistingCustomerStatus.visitBranch:
-        state = state.copyWith(step: ExistingCustomerStep.visitBranch);
+        state = state.copyWith(
+          step: ExistingCustomerStep.visitBranch,
+          promptedAction: ExistingCustomerAction.visitBranch,
+        );
       case ExistingCustomerStatus.unmatched:
-        state = state.copyWith(step: ExistingCustomerStep.unmatched);
+        state = state.copyWith(
+          step: ExistingCustomerStep.unmatched,
+          promptedAction: ExistingCustomerAction.visitBranch,
+        );
       case ExistingCustomerStatus.alreadyOnboarded:
         await _reload(token, _Fallback.alreadySetUp, false);
       case ExistingCustomerStatus.newCustomer:
