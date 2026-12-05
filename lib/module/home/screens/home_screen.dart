@@ -32,12 +32,16 @@ import '../../core_banking/screens/existing_customer_widgets.dart';
 import '../../kyc/model/kyc_contact_requirement.dart';
 import '../../notifications/provider/user_notification_providers.dart';
 import '../../onboarding/provider/auth_session_provider.dart';
+import '../../savings/model/savings_plan_models.dart';
+import '../../savings/provider/flex_interest_provider.dart';
+import '../../savings/provider/savings_plan_provider.dart';
 import '../../send/screens/send_screens.dart';
 import '../model/home_transaction_kind.dart';
 import '../model/user_home_model.dart';
 import '../provider/home_flow_summary_provider.dart';
 import '../provider/home_provider.dart';
 import 'home_notices.dart';
+import 'home_savings_card.dart';
 
 /// The signed-in landing page.
 class HomeScreen extends ConsumerStatefulWidget {
@@ -221,6 +225,9 @@ extension HomeScreenParts on FlowPageState {
           if (accountNumber != null) {
             ref.invalidate(homeFlowSummaryProvider(accountNumber));
           }
+          ref.invalidate(savingsPlansProvider(SavingsProductType.smartSave));
+          ref.invalidate(savingsPlansProvider(SavingsProductType.fixed));
+          ref.invalidate(flexInterestProvider);
         },
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
@@ -314,6 +321,12 @@ extension HomeScreenParts on FlowPageState {
               const SizedBox(height: BocSpace.sm),
               HomeNoticeList(notices: notices),
             ],
+            if (resolveFlexBalance(
+                  core: accountsState.data,
+                  wallet: homeState.data?.flexWallet,
+                ) !=
+                null)
+              HomeSavingsCard(onNavigate: go),
             const SizedBox(height: BocSpace.xs),
             _homeTransactionsSection(
               accountsState.data?.flexAccount?.accountNumber,
