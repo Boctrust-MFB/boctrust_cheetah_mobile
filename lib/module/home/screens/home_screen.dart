@@ -161,12 +161,14 @@ extension HomeScreenParts on FlowPageState {
         ),
     ];
 
-    final flexRate = ref
-        .watch(flexInterestProvider)
-        .value
-        ?.data
-        ?.ratePercent
-        ?.trim();
+    final flexRate =
+        ref
+            .watch(
+              featureAvailabilityProvider(FeatureCapability.flexInterestView),
+            )
+            .isAvailable
+        ? ref.watch(flexInterestProvider).value?.data?.ratePercent?.trim()
+        : null;
     final promos = [
       if (canUpgrade)
         HomePromo(

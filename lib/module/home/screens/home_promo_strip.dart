@@ -59,28 +59,49 @@ class _HomePromoStripState extends State<HomePromoStrip> {
         child: _PromoCard(promo: promos.first),
       );
     }
-    // Cards grow with the text size so nothing clips at large scales.
-    final height = MediaQuery.textScalerOf(context).scale(_cardHeight);
     final colors = context.bocColors;
     final page = _page.clamp(0, promos.length - 1);
     return Padding(
       padding: const EdgeInsets.only(top: BocSpace.md),
       child: Column(
         children: [
-          SizedBox(
-            height: height,
-            child: PageView.builder(
-              controller: _controller,
-              padEnds: false,
-              itemCount: promos.length,
-              onPageChanged: (value) => setState(() => _page = value),
-              itemBuilder: (context, index) => Padding(
-                padding: EdgeInsets.only(
-                  right: index == promos.length - 1 ? 0 : BocSpace.xs,
-                ),
-                child: _PromoCard(promo: promos[index]),
-              ),
-            ),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final pageWidth =
+                  constraints.maxWidth * _viewportFraction - BocSpace.xs;
+              // Hidden copies of every card set the height to the tallest
+              // one, so full text fits at any width or text scale.
+              return Stack(
+                children: [
+                  SizedBox(width: constraints.maxWidth),
+                  for (final promo in promos)
+                    Visibility(
+                      visible: false,
+                      maintainSize: true,
+                      maintainAnimation: true,
+                      maintainState: true,
+                      child: SizedBox(
+                        width: pageWidth,
+                        child: _PromoCard(promo: promo),
+                      ),
+                    ),
+                  Positioned.fill(
+                    child: PageView.builder(
+                      controller: _controller,
+                      padEnds: false,
+                      itemCount: promos.length,
+                      onPageChanged: (value) => setState(() => _page = value),
+                      itemBuilder: (context, index) => Padding(
+                        padding: EdgeInsets.only(
+                          right: index == promos.length - 1 ? 0 : BocSpace.xs,
+                        ),
+                        child: _PromoCard(promo: promos[index]),
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            },
           ),
           const SizedBox(height: BocSpace.xs),
           ExcludeSemantics(
