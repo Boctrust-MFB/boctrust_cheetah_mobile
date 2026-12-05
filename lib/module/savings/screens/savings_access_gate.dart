@@ -66,6 +66,13 @@ class _SavingsAccessGateState extends ConsumerState<SavingsAccessGate> {
       if (previous == next) return;
       // Invalidate in-flight preparation immediately, before the next frame.
       _generation++;
+      if (next == null) {
+        // Whoever ended the session (logout, expiry) sends the user to login
+        // once. Redirecting here too would push Login again for every gated
+        // route on the stack.
+        _busy = true;
+        return;
+      }
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _prepare();
       });
