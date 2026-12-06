@@ -266,6 +266,9 @@ class SettingsGroup extends StatelessWidget {
   }
 }
 
+/// The coloured square behind a [SettingsTile] icon.
+enum SettingsTileTone { blue, gold, green, neutral }
+
 /// One settings row: icon, title, subtitle and a trailing chevron, switch or
 /// tag. Rows are at least 56px tall and tappable across their full width.
 class SettingsTile extends StatelessWidget {
@@ -277,6 +280,7 @@ class SettingsTile extends StatelessWidget {
     this.onTap,
     this.titleColor,
     this.iconUrl,
+    this.tone,
     super.key,
   }) : _toggleValue = null,
        _onToggle = null;
@@ -291,6 +295,7 @@ class SettingsTile extends StatelessWidget {
     required ValueChanged<bool>? onChanged,
     this.trailing,
     this.titleColor,
+    this.tone,
     super.key,
   }) : onTap = null,
        iconUrl = null,
@@ -302,6 +307,9 @@ class SettingsTile extends StatelessWidget {
   /// An https image shown in place of [icon], e.g. a provider logo; [icon]
   /// stays while it loads and when it fails.
   final String? iconUrl;
+
+  /// Draws the icon on a coloured square; ignored when [iconUrl] is set.
+  final SettingsTileTone? tone;
   final String title;
   final String subtitle;
 
@@ -395,6 +403,26 @@ class SettingsTile extends StatelessWidget {
     ThemeData theme,
     BocSemanticColors colors,
   ) {
+    final url = iconUrl;
+    final hasImage = url != null && Uri.tryParse(url)?.scheme == 'https';
+    final tone = this.tone;
+    if (tone != null && !hasImage) {
+      final (background, foreground) = switch (tone) {
+        SettingsTileTone.blue => (colors.bluePale, colors.blueStrong),
+        SettingsTileTone.gold => (colors.goldPale, colors.goldStrong),
+        SettingsTileTone.green => (colors.successContainer, colors.successText),
+        SettingsTileTone.neutral => (colors.surfaceMuted, colors.textPrimary),
+      };
+      return Container(
+        width: 40,
+        height: 40,
+        decoration: BoxDecoration(
+          color: background,
+          borderRadius: BorderRadius.circular(BocRadius.sm),
+        ),
+        child: Icon(icon, size: 24, color: titleColor ?? foreground),
+      );
+    }
     final fallback = Icon(
       icon,
       size: 24,
@@ -404,8 +432,7 @@ class SettingsTile extends StatelessWidget {
               ? colors.textPrimary
               : BocColors.navy),
     );
-    final url = iconUrl;
-    if (url == null || Uri.tryParse(url)?.scheme != 'https') return fallback;
+    if (!hasImage) return fallback;
     return CachedNetworkImage(
       imageUrl: url,
       width: 24,

@@ -314,12 +314,14 @@ extension _AccountScreens on _AccountPageState {
               children: [
                 SettingsTile(
                   icon: IconsaxPlusLinear.profile,
+                  tone: SettingsTileTone.blue,
                   title: 'My profile',
                   subtitle: 'Personal details and verification',
                   onTap: () => go(AppRoutes.myProfile),
                 ),
                 SettingsTile(
                   icon: IconsaxPlusLinear.shield_tick,
+                  tone: SettingsTileTone.blue,
                   title: 'Account tier',
                   subtitle:
                       'Tier ${profile?.tier ?? '—'} · Verification details',
@@ -328,12 +330,14 @@ extension _AccountScreens on _AccountPageState {
                 ),
                 SettingsTile(
                   icon: IconsaxPlusLinear.chart_2,
+                  tone: SettingsTileTone.blue,
                   title: 'Transaction limits',
                   subtitle: 'View transfer and bill payment limits',
                   onTap: () => go(AppRoutes.transactionLimits),
                 ),
                 SettingsTile(
                   icon: IconsaxPlusLinear.document_text,
+                  tone: SettingsTileTone.blue,
                   title: 'Account statement',
                   subtitle: 'Request a statement by email',
                   onTap: () => go(AppRoutes.accountStatement),
@@ -345,6 +349,7 @@ extension _AccountScreens on _AccountPageState {
               children: [
                 SettingsTile(
                   icon: IconsaxPlusLinear.people,
+                  tone: SettingsTileTone.gold,
                   title: 'Manage beneficiaries',
                   subtitle: 'People you send money to',
                   onTap: () => Navigator.of(
@@ -353,12 +358,14 @@ extension _AccountScreens on _AccountPageState {
                 ),
                 SettingsTile(
                   icon: IconsaxPlusLinear.shield,
+                  tone: SettingsTileTone.gold,
                   title: 'Security Center',
                   subtitle: 'Password, PIN, devices and protection',
                   onTap: () => go(AppRoutes.securitySettings),
                 ),
                 SettingsTile(
                   icon: IconsaxPlusLinear.setting_4,
+                  tone: SettingsTileTone.gold,
                   title: 'Preferences',
                   subtitle: 'Notifications, accessibility and theme',
                   onTap: () => go(AppRoutes.preferences),

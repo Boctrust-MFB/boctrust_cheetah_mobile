@@ -26,12 +26,14 @@ extension _AccountControlScreens on _AccountPageState {
               _biometricApprovalTile(profile),
               SettingsTile(
                 icon: IconsaxPlusLinear.password_check,
+                tone: SettingsTileTone.gold,
                 title: 'Password',
                 subtitle: 'Change your account password',
                 onTap: _showChangePasswordDialog,
               ),
               SettingsTile(
                 icon: IconsaxPlusLinear.lock,
+                tone: SettingsTileTone.gold,
                 title: 'Transaction PIN',
                 subtitle: profile?.isCreatedPin == true
                     ? 'Change your 4-digit PIN'
@@ -43,12 +45,14 @@ extension _AccountControlScreens on _AccountPageState {
               ),
               SettingsTile(
                 icon: IconsaxPlusLinear.key,
+                tone: SettingsTileTone.gold,
                 title: 'Forgot transaction PIN',
                 subtitle: 'Verify your account and choose a new PIN',
                 onTap: _showPinRecoverySheet,
               ),
               SettingsTile(
                 icon: IconsaxPlusLinear.shield_tick,
+                tone: SettingsTileTone.gold,
                 title: 'Security checks',
                 subtitle: 'Verify your current password or PIN',
                 onTap: _showSecurityCheckChooser,
@@ -60,6 +64,7 @@ extension _AccountControlScreens on _AccountPageState {
             children: [
               SettingsTile(
                 icon: IconsaxPlusLinear.pause_circle,
+                tone: SettingsTileTone.gold,
                 title: 'Freeze an account',
                 subtitle: 'Stop money leaving an account until you unfreeze it',
                 trailing: canFreeze ? null : _notAvailableTag(),
@@ -97,6 +102,7 @@ extension _AccountControlScreens on _AccountPageState {
         : 'Sign in without typing your password';
     return SettingsTile.toggle(
       icon: icon,
+      tone: SettingsTileTone.gold,
       title: title,
       subtitle: subtitle,
       value: biometric.isEnabled,
@@ -250,6 +256,7 @@ extension _AccountControlScreens on _AccountPageState {
         (pinMissing && !approval.enabled);
     return SettingsTile.toggle(
       icon: icon,
+      tone: SettingsTileTone.gold,
       title: title,
       subtitle: subtitle,
       value: approval.enabled,
@@ -539,12 +546,14 @@ extension _AccountControlScreens on _AccountPageState {
             children: [
               SettingsTile(
                 icon: IconsaxPlusLinear.notification,
+                tone: SettingsTileTone.blue,
                 title: 'Notifications',
                 subtitle: 'Choose what we tell you about',
                 onTap: () => go(AppRoutes.notificationPreferences),
               ),
               SettingsTile(
                 icon: Icons.accessibility_new_rounded,
+                tone: SettingsTileTone.blue,
                 title: 'Accessibility',
                 subtitle: 'Text size, contrast and bold text',
                 onTap: () => go(AppRoutes.accessibilityPreferences),
@@ -593,6 +602,7 @@ extension _AccountControlScreens on _AccountPageState {
             children: [
               SettingsTile.toggle(
                 icon: IconsaxPlusLinear.arrow_swap,
+                tone: SettingsTileTone.blue,
                 title: 'Transactions',
                 subtitle: 'Money in and out of your accounts',
                 value: prefs.transactions,
@@ -601,6 +611,7 @@ extension _AccountControlScreens on _AccountPageState {
               ),
               SettingsTile.toggle(
                 icon: BocIcons.savings,
+                tone: SettingsTileTone.blue,
                 title: 'Savings reminders',
                 subtitle: 'Upcoming auto-saves and goal progress',
                 value: prefs.savingsReminders,
@@ -609,6 +620,7 @@ extension _AccountControlScreens on _AccountPageState {
               ),
               SettingsTile.toggle(
                 icon: IconsaxPlusLinear.notification_bing,
+                tone: SettingsTileTone.blue,
                 title: 'Offers and news',
                 subtitle: 'New products and promotions',
                 value: prefs.marketing,
@@ -617,6 +629,7 @@ extension _AccountControlScreens on _AccountPageState {
               ),
               const SettingsTile.toggle(
                 icon: IconsaxPlusLinear.shield,
+                tone: SettingsTileTone.blue,
                 title: 'Security alerts',
                 subtitle: 'Sign-ins and account changes are always sent',
                 value: true,
@@ -674,6 +687,7 @@ extension _AccountControlScreens on _AccountPageState {
             children: [
               SettingsTile.toggle(
                 icon: IconsaxPlusLinear.colorfilter,
+                tone: SettingsTileTone.blue,
                 title: 'High contrast',
                 subtitle: 'Darker text and borders',
                 value: prefs.highContrast,
@@ -682,6 +696,7 @@ extension _AccountControlScreens on _AccountPageState {
               ),
               SettingsTile.toggle(
                 icon: IconsaxPlusLinear.text_bold,
+                tone: SettingsTileTone.blue,
                 title: 'Bold text',
                 subtitle: 'Make all text bold',
                 value: prefs.boldText,
