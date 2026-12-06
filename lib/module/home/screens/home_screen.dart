@@ -594,6 +594,7 @@ extension HomeScreenParts on FlowPageState {
               ),
           ],
         ),
+        const SizedBox(height: BocSpace.xxs),
         if (!available)
           const ApiStateCard(
             title: 'Transactions unavailable',
