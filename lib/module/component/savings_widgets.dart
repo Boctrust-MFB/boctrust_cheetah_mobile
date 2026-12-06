@@ -93,10 +93,14 @@ class FlexSavingsTile extends StatelessWidget {
                     ),
                     const SizedBox(height: BocSpace.xxs),
                     if (value == null)
-                      Text(
-                        'Balance unavailable',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: BocColors.navy,
+                      Semantics(
+                        label: '$title balance unavailable',
+                        excludeSemantics: true,
+                        child: Text(
+                          '—',
+                          style: theme.textTheme.displaySmall?.copyWith(
+                            color: BocColors.navy,
+                          ),
                         ),
                       )
                     else
@@ -222,10 +226,17 @@ class OwnedSavingsTile extends StatelessWidget {
           const SizedBox(height: BocSpace.sm),
           Text('Available balance', style: theme.textTheme.bodySmall),
           const SizedBox(height: BocSpace.xxs),
-          Text(
-            hidden ? '₦ ••••••' : balance ?? 'Balance unavailable',
-            style: theme.textTheme.titleMedium?.figures,
-          ),
+          if (!hidden && balance == null)
+            Semantics(
+              label: 'Balance unavailable',
+              excludeSemantics: true,
+              child: Text('—', style: theme.textTheme.titleMedium?.figures),
+            )
+          else
+            Text(
+              hidden ? '₦ ••••••' : balance!,
+              style: theme.textTheme.titleMedium?.figures,
+            ),
           const SizedBox(height: BocSpace.sm),
           Wrap(
             spacing: BocSpace.xs,

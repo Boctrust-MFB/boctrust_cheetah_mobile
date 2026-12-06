@@ -69,7 +69,7 @@ extension SavingsPlanScreens on FlowPageState {
 
   String _planMoney(String? naira) => ref.watch(homeBalanceHiddenProvider)
       ? '₦ ••••••'
-      : formatApiAmount(naira, currency: 'NGN') ?? 'Unavailable';
+      : formatApiAmount(naira, currency: 'NGN') ?? '—';
 
   String? _eventAmount(SavingsPlanEvent event, {required bool hidden}) {
     final amount = event.amount;
