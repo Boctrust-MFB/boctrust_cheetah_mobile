@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 import 'package:intl/intl.dart' show DateFormat;
+import 'package:share_plus/share_plus.dart';
 
 import '../../../app/app_router.dart';
 import '../../../app/app_version_label.dart';
@@ -47,6 +48,9 @@ import '../provider/account_preferences_provider.dart';
 import '../provider/core_account_statement_provider.dart';
 import '../provider/user_providers.dart';
 import '../provider/withdrawal_bank_providers.dart';
+import '../../home/provider/home_provider.dart';
+import '../../home/screens/funding_account_copy.dart';
+import 'account_identity_card.dart';
 import 'contact_verification.dart';
 
 part 'account_control_screens.dart';
@@ -216,8 +220,33 @@ extension _AccountScreens on _AccountPageState {
     if (profileState.status == ServiceStatus.idle && session != null) {
       Future<void>.microtask(ref.read(userProfileProvider.notifier).load);
     }
-    final theme = Theme.of(context);
-    final colors = context.bocColors;
+    final tierState = ref.watch(userTierProvider);
+    final homeState = ref.watch(userHomeProvider);
+    if (tierState.status == ServiceStatus.idle && session != null) {
+      Future<void>.microtask(ref.read(userTierProvider.notifier).load);
+    }
+    if (homeState.status == ServiceStatus.idle && session != null) {
+      Future<void>.microtask(ref.read(userHomeProvider.notifier).load);
+    }
+    final tierData = tierState.data;
+    final topTier = tierData?.tiers.fold<int>(
+      0,
+      (highest, card) => card.tier > highest ? card.tier : highest,
+    );
+    final hasHigherTier =
+        tierData != null && topTier != null && tierData.currentTier < topTier;
+    final tierNumber = tierData?.currentTier ?? profile?.tier;
+    String? present(String? value) {
+      final text = value?.trim() ?? '';
+      return text.isEmpty ? null : text;
+    }
+
+    final funding = homeState.data?.dedicatedVirtualAccount;
+    final accountNumber = present(funding?.accountNumber);
+    final bankName = accountNumber == null ? null : present(funding?.bankName);
+    final accountName = accountNumber == null
+        ? null
+        : present(funding?.accountName);
     final displayName = profile?.displayName ?? 'BOCTRUST customer';
     final identifier =
         profile?.email ??
@@ -235,6 +264,7 @@ extension _AccountScreens on _AccountPageState {
           await Future.wait([
             ref.read(userProfileProvider.notifier).load(),
             ref.read(userTierProvider.notifier).load(),
+            ref.read(userHomeProvider.notifier).load(),
           ]);
         },
         child: ListView(
@@ -267,46 +297,33 @@ extension _AccountScreens on _AccountPageState {
                 BocSpace.gutter,
                 BocSpace.lg,
               ),
-              child: Column(
-                children: [
-                  ProfileAvatar(
-                    displayName: profile?.displayName ?? '',
-                    imageUrl: profile?.imageUrl,
-                    radius: 40,
-                  ),
-                  const SizedBox(height: BocSpace.sm),
-                  Text(
-                    displayName,
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.titleLarge,
-                  ),
-                  if (identifier != null) ...[
-                    const SizedBox(height: BocSpace.xxs),
-                    Text(
-                      identifier,
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.bodySmall,
-                    ),
-                  ],
-                  const SizedBox(height: BocSpace.xs),
-                  if (profileState.isLoading && profile == null)
-                    const SizedBox.square(
-                      dimension: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  else
-                    SmallPill(
-                      text:
-                          'Tier ${profile?.tier ?? '—'} · '
-                          '${verified ? 'Verified' : 'Verification pending'}',
-                      foreground: verified
-                          ? colors.successText
-                          : colors.warningText,
-                      background: verified
-                          ? colors.successContainer
-                          : colors.warningContainer,
-                    ),
-                ],
+              child: AccountIdentityCard(
+                displayName: displayName,
+                identifier: identifier,
+                imageUrl: profile?.imageUrl,
+                tier: tierNumber,
+                verified: verified,
+                loading:
+                    (profileState.isLoading && profile == null) ||
+                    (tierState.isLoading && tierData == null),
+                accountNumber: accountNumber,
+                accountName: accountName,
+                bankName: bankName,
+                onCopy: funding == null
+                    ? null
+                    : () => copyFundingAccountNumber(funding),
+                onShare: accountNumber == null
+                    ? null
+                    : () => SharePlus.instance.share(
+                        ShareParams(
+                          text: [
+                            accountName ?? displayName,
+                            ?bankName,
+                            accountNumber,
+                          ].join('\n'),
+                        ),
+                      ),
+                onOpenProfile: () => go(AppRoutes.myProfile),
               ),
             ),
             SettingsGroup(
@@ -321,10 +338,16 @@ extension _AccountScreens on _AccountPageState {
                 ),
                 SettingsTile(
                   icon: IconsaxPlusLinear.shield_tick,
-                  tone: SettingsTileTone.blue,
-                  title: 'Account tier',
-                  subtitle:
-                      'Tier ${profile?.tier ?? '—'} · Verification details',
+                  tone: hasHigherTier
+                      ? SettingsTileTone.gold
+                      : SettingsTileTone.blue,
+                  title: hasHigherTier
+                      ? 'Upgrade to Tier ${tierData.currentTier + 1}'
+                      : 'Account tier',
+                  subtitle: hasHigherTier
+                      ? 'Higher limits in a few steps'
+                      : 'Tier ${tierNumber ?? '—'} · '
+                            '${verified ? 'Verified' : 'Verification pending'}',
                   onTap: () =>
                       Navigator.of(context).pushNamed(AppRoutes.tierOverview),
                 ),
