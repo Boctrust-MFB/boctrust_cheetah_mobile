@@ -428,26 +428,6 @@ extension _AccountScreens on _AccountPageState {
                 ),
               ],
             ),
-            Wrap(
-              alignment: WrapAlignment.center,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                TextButton(
-                  style: _footerLinkStyle,
-                  onPressed: () => go(AppRoutes.privacyPolicy),
-                  child: const Text('Privacy'),
-                ),
-                Text(
-                  '·',
-                  style: TextStyle(color: context.bocColors.textTertiary),
-                ),
-                TextButton(
-                  style: _footerLinkStyle,
-                  onPressed: () => go(AppRoutes.terms),
-                  child: const Text('Terms'),
-                ),
-              ],
-            ),
             Padding(
               padding: const EdgeInsets.fromLTRB(
                 BocSpace.gutter,
@@ -474,6 +454,26 @@ extension _AccountScreens on _AccountPageState {
               child: RegulatoryBadge(),
             ),
             const SizedBox(height: BocSpace.sm),
+            Wrap(
+              alignment: WrapAlignment.center,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                TextButton(
+                  style: _footerLinkStyle,
+                  onPressed: () => go(AppRoutes.privacyPolicy),
+                  child: const Text('Privacy'),
+                ),
+                Text(
+                  '·',
+                  style: TextStyle(color: context.bocColors.textTertiary),
+                ),
+                TextButton(
+                  style: _footerLinkStyle,
+                  onPressed: () => go(AppRoutes.terms),
+                  child: const Text('Terms'),
+                ),
+              ],
+            ),
             const AppVersionLabel(),
           ],
         ),
