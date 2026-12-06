@@ -69,6 +69,12 @@ enum FeatureCapability {
   interbankTransfers,
   coreAccountActivity,
   coreAccountHistory,
+  // Live summary and transactions of a linked account.
+  linkedAccountActivity,
+  // PDF statement of a linked account.
+  linkedAccountStatement,
+  // Unavailable until Core confirms freeze, unfreeze/otp and unfreeze accept linked account numbers. Register like freezeAccount when it does.
+  linkedAccountFreeze,
   // Products that have not launched.
   loans,
   cards,
@@ -446,6 +452,31 @@ const capabilityRequirements = <FeatureCapability, CapabilityRequirement>{
   ),
   // PDF statement of one of the customer's accounts, saved on the device.
   FeatureCapability.accountStatement: CapabilityRequirement(
+    operations: {
+      (
+        backend: ApiBackend.core,
+        method: 'GET',
+        path: CoreApiEndpoints.bankAccountStatementTemplate,
+      ),
+    },
+  ),
+  // Live summary and transactions of a linked account, read only.
+  FeatureCapability.linkedAccountActivity: CapabilityRequirement(
+    operations: {
+      (
+        backend: ApiBackend.core,
+        method: 'GET',
+        path: CoreApiEndpoints.bankAccountSummaryTemplate,
+      ),
+      (
+        backend: ApiBackend.core,
+        method: 'GET',
+        path: CoreApiEndpoints.bankAccountTransactionsTemplate,
+      ),
+    },
+  ),
+  // PDF statement of a linked account, saved on the device.
+  FeatureCapability.linkedAccountStatement: CapabilityRequirement(
     operations: {
       (
         backend: ApiBackend.core,
