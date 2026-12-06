@@ -10,9 +10,9 @@ import '../../app_flow/flow_page.dart';
 import '../../home/provider/home_provider.dart';
 import '../model/core_account_summary.dart';
 import '../model/core_account_transactions.dart' show CoreHistoryRange;
-import '../model/customer_bank_account_models.dart';
 import '../provider/core_account_activity_providers.dart';
 import '../provider/core_account_providers.dart';
+import 'account_status_pill.dart';
 import 'core_account_history_list.dart';
 
 /// One Core account's live summary. Opened with the account number as the
@@ -196,7 +196,7 @@ class _BankAccountDetailScreenState
                   ),
                 ),
               ),
-              _statusBadge(summary.status),
+              AccountStatusPill(summary.status),
             ],
           ),
           const SizedBox(height: BocSpace.md),
@@ -218,34 +218,4 @@ class _BankAccountDetailScreenState
       ),
     );
   }
-
-  Widget _statusBadge(CoreAccountStatus status) {
-    final colors = context.bocColors;
-    final active = status == CoreAccountStatus.active;
-    final foreground = active ? colors.successText : colors.textSecondary;
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: BocSpace.sm,
-        vertical: BocSpace.xs,
-      ),
-      decoration: BoxDecoration(
-        color: active ? colors.successContainer : colors.surfaceMuted,
-        borderRadius: BorderRadius.circular(BocRadius.pill),
-      ),
-      child: Text(
-        _status(status),
-        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-          color: foreground,
-          fontWeight: FontWeight.w700,
-        ),
-      ),
-    );
-  }
-
-  static String _status(CoreAccountStatus status) => switch (status) {
-    CoreAccountStatus.active => 'Active',
-    CoreAccountStatus.frozen => 'Frozen',
-    CoreAccountStatus.closed => 'Closed',
-    CoreAccountStatus.unknown => 'Unavailable',
-  };
 }
