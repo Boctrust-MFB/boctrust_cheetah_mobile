@@ -127,9 +127,37 @@ default value only (no conditions).
 | --- | --- | --- | --- |
 | `app_update_policy_v1` | JSON | `{"android":{"enabled":false},"ios":{"enabled":false}}` | Store update prompts and the required-update gate. See [Store updates](#store-updates). |
 | `scan_to_pay_promo_enabled` | Boolean | `false` | Features Scan to Pay to signed-in users. Each user sees it until they have used Scan to Pay 6 times (counted per user on the device). |
+| `store_review_login_v1` | JSON | `{"android":{"enabled":false},"ios":{"enabled":false}}` | Lets the store review account sign in without the new-device OTP. See [Store review login](#store-review-login). |
 
 If Remote Config can't be reached, the last activated values (or the defaults)
-apply, so updates stay off and the promo stays hidden.
+apply, so updates stay off, the promo stays hidden and the review login stays
+off.
+
+#### Store review login
+
+Store reviewers sign in on phones the backend has never seen, which would send
+them to the new-device OTP. While a platform entry is enabled, signing in with
+its `identifier` sends its `deviceToken` instead of the phone's own device
+token, so the backend treats the reviewer as a known device. Every other
+account keeps the phone's own token.
+
+```json
+{
+  "ios": { "enabled": true, "identifier": "<review account phone or email>", "deviceToken": "<token of a device already trusted for that account>" },
+  "android": { "enabled": false }
+}
+```
+
+- An entry is used only when `enabled` is `true`, `identifier` matches the
+  sign-in identifier after normalising, and `deviceToken` has at least 8
+  characters. Anything else means the phone's own token.
+- The app fetches the value at sign-in (4-second timeout), falling back to the
+  last activated value.
+- The app makes a random device token per install and never shows it, so
+  the trusted token comes from the backend team. Steps are in the private
+  release runbook.
+- Switch the entry off (`enabled: false`) as soon as review ends. While it is
+  on, anyone with the review account's password skips the new-device OTP.
 
 ### Cloud Messaging
 
@@ -155,7 +183,7 @@ remote message). Handlers are registered in
 | --- | --- | --- |
 | App update | An optional store update is available (once per target version). | The store listing. Works without a session. |
 | Biometric login nudge | Biometric login is off; repeats at most every 7 days. | `/account/security` |
-| Savings reminder | A savings plan reminder is due. | The matching savings plan. |
+| Savings reminder | A savings plan reminder is due. SmartSave contribution reminders default to **Morning of** for a plan the user hasn't set on this device; an Off choice is stored and kept. | The matching savings plan. |
 
 ### Crashlytics
 
@@ -383,6 +411,63 @@ is unavailable. No capability is currently staging-only.
 - Biometric login keeps the saved credential in secure storage and releases
   it only after the device biometric prompt succeeds. When it is off, a nudge notification repeats at most
   weekly.
+- **Logout and expiry** open Login once. Whoever ends the session sends the
+  user there; gated screens on the stack do not redirect again.
+- The store review account can skip the new-device OTP while
+  [Store review login](#store-review-login) is on.
+
+### Home
+
+Home loads the balance first. Every other section loads after it, follows its
+capability, hides quietly when its data fails, and masks amounts while the
+balance is hidden.
+
+- **Balance card:** navy card with the tier pill, funding account number and
+  bank, and a 30-day money in and out. The in/out figure appears only when
+  the whole 30-day window was read exactly (up to 10 pages of 100 rows, with
+  the total and rows unchanged between pages); otherwise it is left out.
+- **Quick actions,** then a **promo strip** of up to three cards: tier upgrade
+  (when a higher tier exists), the Flex interest rate, and Scan to Pay.
+- **Savings card:** Flex, SmartSave and fixed-deposit progress from Core.
+- **Send to:** saved beneficiaries; a tap opens the transfer prefilled.
+- **Recent transactions** with an icon and title for each kind of row.
+- **Existing-customer prompt:** see below.
+
+### Existing-customer linking (Core)
+
+Core holds a new user's BocFlex opening when their verified BVN already banks
+with BOCTRUST. `GET /me/bank-accounts` then returns `existingCustomer.action`
+(`confirm_accounts`, `verify_otp` or `visit_branch`), and Home opens a link
+sheet for it, on the Home tab only.
+
+| Step | Call | Results |
+| --- | --- | --- |
+| Find the record | `POST /me/existing-customer/lookup` | `confirm_accounts`, `visit_branch`, `unmatched`, `already_onboarded`, `new_customer` |
+| "Are these your accounts?" | `POST /me/existing-customer/confirm` | `linked`, `otp_required`, `visit_branch` |
+| Enter the code | `POST /me/existing-customer/otp/verify` | `linked`, `visit_branch` |
+| Resend the code | `POST /me/existing-customer/otp/resend` | `otp_required`, `visit_branch` |
+
+- The app sends no BVN, phone or account number; Core reads them server-side.
+  Existing accounts appear masked (`•••• 1234`); the only full number shown is
+  the new BocFlex number on the linked screen.
+- `confirm` and `otp/verify` are sent once per tap, never automatically. The
+  code lives only in the input and the request body.
+- A timeout, `5xx` or unknown status never counts as `new_customer`. The app
+  re-reads `GET /me/bank-accounts` instead and follows a reloaded action at
+  most once.
+- Copy never says which check failed. A branch referral also shows the
+  support phone and email.
+- Signing out clears the flow.
+
+### Account page
+
+- A navy **identity card** (shared background with Home's balance card)
+  shows name, contact, tier pill, the funding account number with copy, and
+  **Share details**, which shares only account name, bank and number. Tapping
+  the card opens My profile.
+- The tier row reads "Upgrade to Tier N" when a higher tier exists.
+- **Contact support** is one row with Call and Email. Privacy and Terms links
+  sit in the footer, above the version label.
 
 ### Transfers (Core)
 
@@ -449,6 +534,9 @@ flowchart LR
     `flutter run`, so Xcode inherits the generated settings.
   - Don't commit `ios/Flutter/ephemeral`, `Generated.xcconfig` or generated
     registrants.
+  - The display name is **Cheetah by BocTrust**, in the Finance category.
+    iPhone is portrait only. iPad lists all four orientations, which App Store
+    validation requires for multitasking.
 - **Dojah plugin.** [`packages/dojah_kyc_sdk_flutter`](packages/dojah_kyc_sdk_flutter)
   is a local, Android-only plugin.
 - **Physical devices.** Native KYC capture (Dojah, Smile ID) needs one; it
