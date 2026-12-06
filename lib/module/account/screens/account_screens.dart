@@ -399,36 +399,52 @@ extension _AccountScreens on _AccountPageState {
               caption: 'Support',
               children: [
                 SettingsTile(
-                  icon: IconsaxPlusLinear.call,
-                  title: 'Call customer care',
-                  subtitle: supportPhone,
-                  onTap: () => openSupportContact(
-                    context,
-                    Uri(scheme: 'tel', path: supportPhone),
-                    'Unable to open your phone app.',
+                  icon: IconsaxPlusLinear.headphone,
+                  tone: SettingsTileTone.green,
+                  title: 'Contact support',
+                  subtitle: '$supportPhone · $supportEmail',
+                  trailing: Wrap(
+                    children: [
+                      _SupportButton(
+                        label: 'Call',
+                        semanticLabel: 'Call customer care',
+                        onPressed: () => openSupportContact(
+                          context,
+                          Uri(scheme: 'tel', path: supportPhone),
+                          'Unable to open your phone app.',
+                        ),
+                      ),
+                      _SupportButton(
+                        label: 'Email',
+                        semanticLabel: 'Email support',
+                        onPressed: () => openSupportContact(
+                          context,
+                          Uri(scheme: 'mailto', path: supportEmail),
+                          'Unable to open your email app.',
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                SettingsTile(
-                  icon: IconsaxPlusLinear.sms,
-                  title: 'Email support',
-                  subtitle: supportEmail,
-                  onTap: () => openSupportContact(
-                    context,
-                    Uri(scheme: 'mailto', path: supportEmail),
-                    'Unable to open your email app.',
-                  ),
+              ],
+            ),
+            Wrap(
+              alignment: WrapAlignment.center,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                TextButton(
+                  style: _footerLinkStyle,
+                  onPressed: () => go(AppRoutes.privacyPolicy),
+                  child: const Text('Privacy'),
                 ),
-                SettingsTile(
-                  icon: IconsaxPlusLinear.shield_security,
-                  title: 'Privacy Policy',
-                  subtitle: 'How we collect and protect your information',
-                  onTap: () => go(AppRoutes.privacyPolicy),
+                Text(
+                  '·',
+                  style: TextStyle(color: context.bocColors.textTertiary),
                 ),
-                SettingsTile(
-                  icon: IconsaxPlusLinear.document_text,
-                  title: 'Terms & Conditions',
-                  subtitle: 'Rules for using BOCTRUST services',
-                  onTap: () => go(AppRoutes.terms),
+                TextButton(
+                  style: _footerLinkStyle,
+                  onPressed: () => go(AppRoutes.terms),
+                  child: const Text('Terms'),
                 ),
               ],
             ),
@@ -1128,5 +1144,37 @@ extension _AccountScreens on _AccountPageState {
     );
     if (!mounted) return;
     _currentSecretController.clear();
+  }
+}
+
+const _footerLinkStyle = ButtonStyle(
+  minimumSize: WidgetStatePropertyAll(Size(48, 48)),
+  tapTargetSize: MaterialTapTargetSize.padded,
+);
+
+class _SupportButton extends StatelessWidget {
+  const _SupportButton({
+    required this.label,
+    required this.semanticLabel,
+    required this.onPressed,
+  });
+
+  final String label;
+  final String semanticLabel;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: semanticLabel,
+      excludeSemantics: true,
+      onTap: onPressed,
+      child: TextButton(
+        style: _footerLinkStyle,
+        onPressed: onPressed,
+        child: Text(label),
+      ),
+    );
   }
 }
