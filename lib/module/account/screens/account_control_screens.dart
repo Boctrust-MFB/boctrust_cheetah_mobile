@@ -717,16 +717,22 @@ extension _AccountControlScreens on _AccountPageState {
       onBack: back,
       onSectionSelected: goSection,
       showBottomNavigation: false,
-      body: const _StatementRequestForm(),
+      body: _StatementRequestForm(initialAccount: routeArguments.entityId),
     );
   }
 }
+
+/// An account the statement form can request for.
+typedef StatementAccount = ({String number, String name});
 
 /// Chooses an account and period, asks Core for the PDF statement and saves
 /// it. The account and period stay selected after a failure or a cancelled
 /// save so the customer can retry.
 class _StatementRequestForm extends ConsumerStatefulWidget {
-  const _StatementRequestForm();
+  const _StatementRequestForm({this.initialAccount});
+
+  /// The account number to preselect when it is eligible.
+  final String? initialAccount;
 
   @override
   ConsumerState<_StatementRequestForm> createState() =>
@@ -740,20 +746,41 @@ class _StatementRequestFormState extends ConsumerState<_StatementRequestForm> {
   /// True from the tap until the save dialog closes.
   bool _busy = false;
 
-  List<CustomerBankAccount> _eligible(CustomerBankAccountsData? data) => [
+  /// The customer's own open accounts, then, when [includeLinked], their
+  /// linked BOCTrust accounts that have a full number and are not closed.
+  List<StatementAccount> _eligible(
+    CustomerBankAccountsData? data, {
+    required bool includeLinked,
+  }) => [
     for (final account in data?.accounts ?? const <CustomerBankAccount>[])
       if (isCoreAccountNumber(account.accountNumber) &&
           account.status != CoreAccountStatus.closed)
-        account,
+        (number: account.accountNumber, name: account.productName),
+    if (includeLinked)
+      for (final account
+          in data?.existingAccounts ?? const <ExistingBankAccount>[])
+        if (account.hasFullNumber &&
+            account.coreStatus != CoreAccountStatus.closed)
+          (number: account.accountNumber, name: account.productName),
   ];
 
-  /// The chosen account, else BocFlex, else the first eligible one.
-  CustomerBankAccount? _current(List<CustomerBankAccount> accounts) {
+  /// The chosen account, else the one opened from, else BocFlex, else the
+  /// first eligible one.
+  StatementAccount? _current(
+    List<StatementAccount> accounts,
+    CustomerBankAccountsData? data,
+  ) {
     for (final account in accounts) {
-      if (account.accountNumber == _selectedAccount) return account;
+      if (account.number == _selectedAccount) return account;
     }
     for (final account in accounts) {
-      if (account.productCode == kFlexProductCode) return account;
+      if (account.number == widget.initialAccount) return account;
+    }
+    for (final own in data?.accounts ?? const <CustomerBankAccount>[]) {
+      if (own.productCode != kFlexProductCode) continue;
+      for (final account in accounts) {
+        if (account.number == own.accountNumber) return account;
+      }
     }
     return accounts.isEmpty ? null : accounts.first;
   }
@@ -819,11 +846,19 @@ class _StatementRequestFormState extends ConsumerState<_StatementRequestForm> {
     final available = ref
         .watch(featureAvailabilityProvider(FeatureCapability.accountStatement))
         .isAvailable;
+    final linkedAvailable = ref
+        .watch(
+          featureAvailabilityProvider(FeatureCapability.linkedAccountStatement),
+        )
+        .isAvailable;
     final requesting = _busy;
     // Keeps the autoDispose notifier alive while a request is running.
     ref.watch(coreAccountStatementProvider);
-    final accounts = _eligible(accountsState.data);
-    final account = _current(accounts);
+    final accounts = _eligible(
+      accountsState.data,
+      includeLinked: linkedAvailable,
+    );
+    final account = _current(accounts, accountsState.data);
     final range = _range;
     final canRequest =
         !requesting && available && account != null && range != null;
@@ -833,14 +868,14 @@ class _StatementRequestFormState extends ConsumerState<_StatementRequestForm> {
       accountField = DropdownButtonFormField<String>(
         // initialValue is read once; a new key rebuilds the field whenever
         // the account the request uses changes.
-        key: ValueKey(account?.accountNumber),
-        initialValue: account?.accountNumber,
+        key: ValueKey(account?.number),
+        initialValue: account?.number,
         decoration: const InputDecoration(labelText: 'Account'),
         items: [
           for (final item in accounts)
             DropdownMenuItem(
-              value: item.accountNumber,
-              child: Text('${item.productName} · ${item.accountNumber}'),
+              value: item.number,
+              child: Text('${item.name} · ${item.number}'),
             ),
         ],
         onChanged: requesting
@@ -849,7 +884,7 @@ class _StatementRequestFormState extends ConsumerState<_StatementRequestForm> {
       );
     } else if (account != null) {
       accountField = Text(
-        '${account.productName} · ${account.accountNumber}',
+        '${account.name} · ${account.number}',
         key: const Key('statement-account'),
         style: theme.textTheme.bodyLarge,
       );
@@ -912,7 +947,7 @@ class _StatementRequestFormState extends ConsumerState<_StatementRequestForm> {
             label: 'Request statement',
             isLoading: requesting,
             onPressed: canRequest
-                ? () => _request(account.accountNumber, range)
+                ? () => _request(account.number, range)
                 : null,
           ),
         ),
