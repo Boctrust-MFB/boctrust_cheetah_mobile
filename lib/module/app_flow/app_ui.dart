@@ -66,6 +66,7 @@ part '../component/payment_widgets.dart';
 part '../component/savings_widgets.dart';
 
 part '../component/misc_widgets.dart';
+part '../component/profile_photo_viewer.dart';
 
 part '../component/api_state_widgets.dart';
 part '../component/shimmer_widgets.dart';
