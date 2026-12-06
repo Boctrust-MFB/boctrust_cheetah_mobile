@@ -55,19 +55,21 @@ class AccountIdentityCard extends StatelessWidget {
     final identifier = this.identifier;
     final tier = this.tier;
 
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return Semantics(
+      container: true,
+      button: true,
+      label: 'Open my profile',
       onTap: onOpenProfile,
-      child: NavyCardBackground(
-        padding: const EdgeInsets.all(BocSpace.md),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Semantics(
-              button: true,
-              label: 'Open my profile',
-              onTap: onOpenProfile,
-              child: Row(
+      child: GestureDetector(
+        excludeFromSemantics: true,
+        behavior: HitTestBehavior.opaque,
+        onTap: onOpenProfile,
+        child: NavyCardBackground(
+          padding: const EdgeInsets.all(BocSpace.md),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
                 children: [
                   ProfileAvatar(
                     displayName: displayName,
@@ -114,61 +116,60 @@ class AccountIdentityCard extends StatelessWidget {
                   ],
                 ],
               ),
-            ),
-            if (account != null) ...[
-              const SizedBox(height: BocSpace.sm),
-              Row(
-                children: [
-                  Flexible(
-                    child: Text(
-                      account,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleSmall
-                          ?.copyWith(
-                            color: colors.onNavy,
-                            fontWeight: FontWeight.w700,
-                          )
-                          .figures,
-                    ),
-                  ),
-                  if (onCopy != null)
-                    IconButton(
-                      tooltip: 'Copy account number',
-                      onPressed: onCopy,
-                      visualDensity: VisualDensity.compact,
-                      icon: SvgPicture.asset(
-                        'assets/svg/copy.svg',
-                        width: 18,
-                        height: 18,
+              if (account != null) ...[
+                const SizedBox(height: BocSpace.sm),
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        account,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleSmall
+                            ?.copyWith(
+                              color: colors.onNavy,
+                              fontWeight: FontWeight.w700,
+                            )
+                            .figures,
                       ),
                     ),
-                ],
-              ),
-              if (bank != null)
-                Text(
-                  bank,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: colors.onNavyMuted,
-                  ),
+                    if (onCopy != null)
+                      IconButton(
+                        tooltip: 'Copy account number',
+                        onPressed: onCopy,
+                        icon: SvgPicture.asset(
+                          'assets/svg/copy.svg',
+                          width: 18,
+                          height: 18,
+                        ),
+                      ),
+                  ],
                 ),
-              if (onShare != null) ...[
-                const SizedBox(height: BocSpace.sm),
-                SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton.icon(
-                    onPressed: onShare,
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: colors.onNavy,
-                      side: BorderSide(color: colors.onNavy),
+                if (bank != null)
+                  Text(
+                    bank,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: colors.onNavyMuted,
                     ),
-                    icon: const Icon(IconsaxPlusLinear.export_1, size: 18),
-                    label: const Text('Share details'),
                   ),
-                ),
+                if (onShare != null) ...[
+                  const SizedBox(height: BocSpace.sm),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: onShare,
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: colors.onNavy,
+                        side: BorderSide(color: colors.onNavy),
+                      ),
+                      icon: const Icon(IconsaxPlusLinear.export_1, size: 18),
+                      label: const Text('Share details'),
+                    ),
+                  ),
+                ],
               ],
             ],
-          ],
+          ),
         ),
       ),
     );
