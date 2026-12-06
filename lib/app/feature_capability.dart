@@ -69,9 +69,14 @@ enum FeatureCapability {
   interbankTransfers,
   coreAccountActivity,
   coreAccountHistory,
-  // Live summary and transactions of a linked account.
+  // Unavailable: Core answers 404 "Bank account was not found for this
+  // customer." for linked numbers on summary and transactions (6 December).
+  // Register with bankAccountSummaryTemplate and
+  // bankAccountTransactionsTemplate when Core enables them.
   linkedAccountActivity,
-  // PDF statement of a linked account.
+  // Unavailable until Core enables the statement for linked numbers (same
+  // account-scoped family as above). Register with
+  // bankAccountStatementTemplate when it does.
   linkedAccountStatement,
   // Unavailable until Core confirms freeze, unfreeze/otp and unfreeze accept linked account numbers. Register like freezeAccount when it does.
   linkedAccountFreeze,
@@ -452,31 +457,6 @@ const capabilityRequirements = <FeatureCapability, CapabilityRequirement>{
   ),
   // PDF statement of one of the customer's accounts, saved on the device.
   FeatureCapability.accountStatement: CapabilityRequirement(
-    operations: {
-      (
-        backend: ApiBackend.core,
-        method: 'GET',
-        path: CoreApiEndpoints.bankAccountStatementTemplate,
-      ),
-    },
-  ),
-  // Live summary and transactions of a linked account, read only.
-  FeatureCapability.linkedAccountActivity: CapabilityRequirement(
-    operations: {
-      (
-        backend: ApiBackend.core,
-        method: 'GET',
-        path: CoreApiEndpoints.bankAccountSummaryTemplate,
-      ),
-      (
-        backend: ApiBackend.core,
-        method: 'GET',
-        path: CoreApiEndpoints.bankAccountTransactionsTemplate,
-      ),
-    },
-  ),
-  // PDF statement of a linked account, saved on the device.
-  FeatureCapability.linkedAccountStatement: CapabilityRequirement(
     operations: {
       (
         backend: ApiBackend.core,
