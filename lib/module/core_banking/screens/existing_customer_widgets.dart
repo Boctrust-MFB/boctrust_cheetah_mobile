@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
@@ -277,6 +278,9 @@ class ExistingAccountTile extends StatelessWidget {
         button: open != null,
         excludeSemantics: true,
         onTap: open,
+        customSemanticsActions: {
+          const CustomSemanticsAction(label: 'Copy account number'): ?copy,
+        },
         child: Material(
           color: theme.cardColor,
           shape: RoundedRectangleBorder(
