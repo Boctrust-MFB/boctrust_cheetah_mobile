@@ -90,15 +90,32 @@ class ExistingBankAccount extends Equatable {
   static DateTime? _parseOpenedOn(Object? value) {
     final text = _text(value);
     if (text == null) return null;
-    final iso = DateTime.tryParse(text);
-    if (iso != null) return DateTime.utc(iso.year, iso.month, iso.day);
+    // The ISO date parts as written, before any zone conversion.
+    final isoMatch = RegExp(
+      r'^(\d{4})-(\d{2})-(\d{2})(?:$|[T ])',
+    ).firstMatch(text);
+    if (isoMatch != null && DateTime.tryParse(text) != null) {
+      return _validDate(
+        int.parse(isoMatch.group(1)!),
+        int.parse(isoMatch.group(2)!),
+        int.parse(isoMatch.group(3)!),
+      );
+    }
     final match = RegExp(r'^(\d{1,2})/(\d{1,2})/(\d{4})').firstMatch(text);
     if (match == null) return null;
-    return DateTime.utc(
+    return _validDate(
       int.parse(match.group(3)!),
       int.parse(match.group(1)!),
       int.parse(match.group(2)!),
     );
+  }
+
+  /// UTC midnight of the date, or null when it would roll over.
+  static DateTime? _validDate(int year, int month, int day) {
+    final date = DateTime.utc(year, month, day);
+    return date.year == year && date.month == month && date.day == day
+        ? date
+        : null;
   }
 
   /// A row without a product name or any number is dropped (null).

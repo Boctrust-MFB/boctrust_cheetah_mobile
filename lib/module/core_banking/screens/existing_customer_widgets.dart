@@ -247,7 +247,7 @@ class ExistingAccountTile extends StatelessWidget {
     );
 
     final semantics =
-        '${account.productName}, account ${account.accountNumber}, balance '
+        '${account.productName}, account $number, balance '
         '${amount == null
             ? 'unavailable'
             : balanceHidden

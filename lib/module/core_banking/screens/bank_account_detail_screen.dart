@@ -71,7 +71,8 @@ class _BankAccountDetailScreenState
 
   @override
   Widget build(BuildContext context) {
-    final accountsData = ref.watch(customerBankAccountsProvider).data;
+    final accountsState = ref.watch(customerBankAccountsProvider);
+    final accountsData = accountsState.data;
     final number = _accountNumber;
     final product = accountsData?.accounts
         .where((a) => a.accountNumber == number)
@@ -170,7 +171,9 @@ class _BankAccountDetailScreenState
                   balanceLabel: 'Balance',
                   balance: linkedAccount.balance,
                   summaryFailed: summaryFailed,
-                  stale: accountsData?.existingAccountsStale ?? false,
+                  stale:
+                      (accountsData?.existingAccountsStale ?? false) ||
+                      accountsState.isError,
                   onRetry: () {
                     ref.invalidate(coreAccountSummaryProvider(number));
                     unawaited(
@@ -197,6 +200,11 @@ class _BankAccountDetailScreenState
                   number,
                   linked: linked,
                   accountName: summaryData?.name,
+                  closed:
+                      (summaryData?.status ??
+                          linkedAccount?.coreStatus ??
+                          product?.status) ==
+                      CoreAccountStatus.closed,
                 ),
               const SizedBox(height: BocSpace.sectionGap),
               if (historyAvailable && number != null)
@@ -249,6 +257,7 @@ class _BankAccountDetailScreenState
     String number, {
     required bool linked,
     required String? accountName,
+    required bool closed,
   }) {
     final funding = ref.watch(userHomeProvider).data?.dedicatedVirtualAccount;
     final shareName = _present(accountName) ?? _present(funding?.accountName);
@@ -257,7 +266,7 @@ class _BankAccountDetailScreenState
     final actions = <BankAccountAction>[
       // Moving money into one of the customer's own product accounts is
       // refused by the transfer screen, so only linked accounts offer it.
-      if (linked && _available(FeatureCapability.boctrustTransfers))
+      if (linked && !closed && _available(FeatureCapability.boctrustTransfers))
         (
           icon: IconsaxPlusLinear.arrow_down,
           label: 'Move money here',
@@ -276,11 +285,12 @@ class _BankAccountDetailScreenState
           label: 'Share',
           onTap: () => _share('$shareName\n$bankName\n$number'),
         ),
-      if (_available(
-        linked
-            ? FeatureCapability.linkedAccountStatement
-            : FeatureCapability.accountStatement,
-      ))
+      if (!closed &&
+          _available(
+            linked
+                ? FeatureCapability.linkedAccountStatement
+                : FeatureCapability.accountStatement,
+          ))
         (
           icon: IconsaxPlusLinear.document_text,
           label: 'Statement',
