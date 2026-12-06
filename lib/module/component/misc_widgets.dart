@@ -106,10 +106,14 @@ class ProfileAvatar extends ConsumerStatefulWidget {
     required this.displayName,
     this.imageUrl,
     this.radius = 28,
+    this.previewable = false,
     super.key,
   });
 
   final String displayName;
+
+  /// When true and a photo is showing, tapping it opens it full screen.
+  final bool previewable;
 
   /// The profile's image URL or private image reference.
   final String? imageUrl;
@@ -180,45 +184,54 @@ class _ProfileAvatarState extends ConsumerState<ProfileAvatar> {
       return Semantics(label: 'Profile photo', child: fallback);
     }
 
-    return Semantics(
-      label: 'Profile photo',
-      child: ClipOval(
-        child: CachedNetworkImage(
-          imageUrl: displayUrl,
-          width: widget.radius * 2,
-          height: widget.radius * 2,
-          fit: BoxFit.cover,
-          memCacheWidth:
-              (widget.radius * 2 * MediaQuery.devicePixelRatioOf(context))
-                  .round(),
-          placeholder: (context, url) => fallback,
-          errorWidget: (context, url, error) {
-            if (displayUrl == directUrl && directUrl != null) {
-              // The profile may hold a private URL that needs a fresh
-              // signature. Try the signed endpoint after a direct load fails.
-              Future<void>.microtask(() {
-                if (!mounted || widget.imageUrl?.trim() != directUrl) return;
-                setState(() => _failedDirectUrl = directUrl);
-                unawaited(
-                  ref
-                      .read(profileImageSignedUrlProvider.notifier)
-                      .ensureLoaded(),
-                );
-              });
-            } else if (error is NetworkImageLoadException &&
-                error.statusCode == 403 &&
-                !_retriedAfterForbidden) {
-              // A lapsed signed URL is recoverable exactly once.
-              _retriedAfterForbidden = true;
-              Future<void>.microtask(
-                ref
-                    .read(profileImageSignedUrlProvider.notifier)
-                    .refreshAfterForbidden,
+    final photo = ClipOval(
+      child: CachedNetworkImage(
+        imageUrl: displayUrl,
+        width: widget.radius * 2,
+        height: widget.radius * 2,
+        fit: BoxFit.cover,
+        memCacheWidth:
+            (widget.radius * 2 * MediaQuery.devicePixelRatioOf(context))
+                .round(),
+        placeholder: (context, url) => fallback,
+        errorWidget: (context, url, error) {
+          if (displayUrl == directUrl && directUrl != null) {
+            // The profile may hold a private URL that needs a fresh
+            // signature. Try the signed endpoint after a direct load fails.
+            Future<void>.microtask(() {
+              if (!mounted || widget.imageUrl?.trim() != directUrl) return;
+              setState(() => _failedDirectUrl = directUrl);
+              unawaited(
+                ref.read(profileImageSignedUrlProvider.notifier).ensureLoaded(),
               );
-            }
-            return fallback;
-          },
-        ),
+            });
+          } else if (error is NetworkImageLoadException &&
+              error.statusCode == 403 &&
+              !_retriedAfterForbidden) {
+            // A lapsed signed URL is recoverable exactly once.
+            _retriedAfterForbidden = true;
+            Future<void>.microtask(
+              ref
+                  .read(profileImageSignedUrlProvider.notifier)
+                  .refreshAfterForbidden,
+            );
+          }
+          return fallback;
+        },
+      ),
+    );
+    if (!widget.previewable) {
+      return Semantics(label: 'Profile photo', child: photo);
+    }
+    return Semantics(
+      button: true,
+      label: 'View profile photo',
+      excludeSemantics: true,
+      onTap: () => showProfilePhotoPreview(context, imageUrl: displayUrl),
+      child: GestureDetector(
+        excludeFromSemantics: true,
+        onTap: () => showProfilePhotoPreview(context, imageUrl: displayUrl),
+        child: photo,
       ),
     );
   }

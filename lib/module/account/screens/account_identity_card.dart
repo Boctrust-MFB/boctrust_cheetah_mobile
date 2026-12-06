@@ -76,6 +76,7 @@ class AccountIdentityCard extends StatelessWidget {
                     displayName: displayName,
                     imageUrl: imageUrl,
                     radius: 28,
+                    previewable: true,
                   ),
                   const SizedBox(width: BocSpace.sm),
                   Expanded(
