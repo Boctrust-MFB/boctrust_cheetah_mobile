@@ -128,6 +128,7 @@ class _AccountFreezeScreenState extends FlowPageState<AccountFreezeScreen> {
                     accountNumber: account.accountNumber,
                     productName: account.productName,
                     status: account.coreStatus,
+                    showFullNumber: true,
                     onContactSupport: () => go(AppRoutes.support),
                   ),
                 ),
@@ -156,8 +157,10 @@ class _AccountFreezeRow extends ConsumerWidget {
     required this.productName,
     required this.status,
     required this.onContactSupport,
+    this.showFullNumber = false,
   });
 
+  final bool showFullNumber;
   final String accountNumber;
   final String productName;
   final CoreAccountStatus status;
@@ -204,7 +207,7 @@ class _AccountFreezeRow extends ConsumerWidget {
           ),
           const SizedBox(height: BocSpace.xxs),
           Text(
-            maskedAccountNumber(number),
+            showFullNumber ? number : maskedAccountNumber(number),
             style: theme.textTheme.bodySmall?.copyWith(
               color: colors.textSecondary,
             ),
