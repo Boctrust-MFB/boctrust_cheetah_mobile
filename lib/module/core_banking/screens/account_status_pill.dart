@@ -25,7 +25,7 @@ class AccountStatusPill extends StatelessWidget {
         borderRadius: BorderRadius.circular(BocRadius.pill),
       ),
       child: Text(
-        _label(status),
+        label(status),
         style: Theme.of(context).textTheme.labelSmall?.copyWith(
           color: foreground,
           fontWeight: FontWeight.w700,
@@ -34,7 +34,7 @@ class AccountStatusPill extends StatelessWidget {
     );
   }
 
-  static String _label(CoreAccountStatus status) => switch (status) {
+  static String label(CoreAccountStatus status) => switch (status) {
     CoreAccountStatus.active => 'Active',
     CoreAccountStatus.frozen => 'Frozen',
     CoreAccountStatus.closed => 'Closed',

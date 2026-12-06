@@ -9,6 +9,7 @@ import '../../../app/app_router.dart';
 import '../../../app/app_version_label.dart';
 import '../../../app/boc_icons.dart';
 import '../../../app/feature_capability.dart';
+import '../../../app/route_arguments.dart';
 import '../../../app/services.dart';
 import '../../../app/theme.dart';
 import '../../../utils/utils.dart';
@@ -24,6 +25,7 @@ import '../../core_banking/provider/core_account_activity_providers.dart';
 import '../../core_banking/provider/core_account_providers.dart';
 import '../../core_banking/provider/core_payments_providers.dart';
 import '../../core_banking/provider/existing_customer_flow_provider.dart';
+import '../../core_banking/screens/bank_account_copy.dart';
 import '../../core_banking/screens/core_flow_widgets.dart';
 import '../../core_banking/screens/account_freeze_flow.dart';
 import '../../core_banking/screens/frozen_account_banner.dart';
@@ -311,11 +313,6 @@ extension HomeScreenParts on FlowPageState {
               const SizedBox(height: BocSpace.md),
             ],
             ...wallet.widgets,
-            if (_existingAccountsSection(accountsState.data)
-                case final section?) ...[
-              const SizedBox(height: BocSpace.md),
-              section,
-            ],
             const SizedBox(height: BocSpace.sm),
             LayoutBuilder(
               builder: (context, constraints) {
@@ -383,6 +380,12 @@ extension HomeScreenParts on FlowPageState {
               const SizedBox(height: BocSpace.sm),
               HomeNoticeList(notices: notices),
             ],
+            if (_existingAccountsSection(accountsState.data)
+                case final section?) ...[
+              const SizedBox(height: BocSpace.md),
+              section,
+              const SizedBox(height: BocSpace.md),
+            ],
             if (walletHasData) ...[
               HomeSendToRow(onNavigate: go),
               HomeSavingsCard(onNavigate: go),
@@ -410,7 +413,14 @@ extension HomeScreenParts on FlowPageState {
     }
     return ExistingAccountsSection(
       accounts: accounts,
+      stale: data.existingAccountsStale,
+      balanceHidden: ref.watch(homeBalanceHiddenProvider),
       onRetry: () => ref.read(customerBankAccountsProvider.notifier).load(),
+      onCopy: copyBankAccountNumber,
+      onOpen: (number) => go(
+        AppRoutes.bankAccountDetail,
+        arguments: AppRouteArguments(entityId: number),
+      ),
     );
   }
 
