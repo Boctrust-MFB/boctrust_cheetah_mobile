@@ -13,7 +13,6 @@ extension BankAccountCopy on FlowPageState {
     final data = current.data;
     if (session == null ||
         session.isExpired ||
-        !current.isDone ||
         data == null ||
         !(data.accounts.any((a) => a.accountNumber == accountNumber) ||
             data.linkedAccount(accountNumber) != null)) {
