@@ -262,21 +262,37 @@ class AccountFreezeController extends Notifier<AccountFreezeState>
   }
 
   /// Re-reads the account; Core's status then decides what the screen shows.
+  /// Confirmed only when the list is fresh and holds the target with a known
+  /// status.
   Future<void> _confirm(int token) async {
     final accounts = ref.read(customerBankAccountsProvider.notifier);
-    var confirmed = false;
+    var fresh = false;
     if (ref.read(customerBankAccountsProvider).data != null) {
-      confirmed = await accounts.refreshAccount(accountNumber);
+      fresh = await accounts.refreshAccount(accountNumber);
     }
-    if (!confirmed && isCurrent(token)) {
+    if (!fresh && isCurrent(token)) {
       final loaded = await accounts.load();
-      confirmed = loaded.data != null && !loaded.isError;
+      fresh = loaded.data != null && !loaded.isError;
     }
     if (!isCurrent(token)) return;
-    if (confirmed) {
+    final data = ref.read(customerBankAccountsProvider).data;
+    if (fresh && data != null && _knownStatus(data)) {
       state = const AccountFreezeState();
     } else {
       _fail(AccountFreezeErrorKind.unconfirmed, kFreezeUnconfirmedMessage);
     }
+  }
+
+  /// A product row, or a linked row that this reload actually refreshed,
+  /// whose status Core reported.
+  bool _knownStatus(CustomerBankAccountsData data) {
+    for (final account in data.accounts) {
+      if (account.accountNumber == accountNumber) {
+        return account.status != CoreAccountStatus.unknown;
+      }
+    }
+    if (data.existingAccountsStale) return false;
+    final linked = data.linkedAccount(accountNumber);
+    return linked != null && linked.coreStatus != CoreAccountStatus.unknown;
   }
 }

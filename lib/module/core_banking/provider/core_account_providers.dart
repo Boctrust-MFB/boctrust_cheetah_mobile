@@ -57,6 +57,11 @@ class CustomerBankAccountsNotifier
     final before = state.data;
     // A full load already refreshes every balance; never compete with it.
     if (before == null || accessToken == null || isLoadInFlight) return false;
+    // Only product accounts have a single-account read; a linked account has
+    // none, so it is confirmed from a full reload instead.
+    if (!before.accounts.any((a) => a.accountNumber == accountNumber)) {
+      return false;
+    }
     final result = await ref
         .read(coreAccountServiceProvider)
         .getBankAccount(accountNumber);

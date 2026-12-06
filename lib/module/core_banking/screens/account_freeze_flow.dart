@@ -22,13 +22,20 @@ String maskedAccountNumber(String accountNumber) {
   return '••••$tail';
 }
 
-CustomerBankAccount? _accountFor(WidgetRef ref, String accountNumber) {
-  final accounts = ref.read(customerBankAccountsProvider).data?.accounts;
-  if (accounts == null) return null;
-  for (final account in accounts) {
-    if (account.accountNumber == accountNumber) return account;
+({String productName, CoreAccountStatus status})? _accountFor(
+  WidgetRef ref,
+  String accountNumber,
+) {
+  final data = ref.read(customerBankAccountsProvider).data;
+  if (data == null) return null;
+  for (final account in data.accounts) {
+    if (account.accountNumber == accountNumber) {
+      return (productName: account.productName, status: account.status);
+    }
   }
-  return null;
+  final linked = data.linkedAccount(accountNumber);
+  if (linked == null) return null;
+  return (productName: linked.productName, status: linked.coreStatus);
 }
 
 TransactionSummary _summary(
@@ -141,7 +148,8 @@ Future<void> openUnfreezeFlow(
     }
     if (state.message != null) {
       ResponseHandler.showError(state.message!);
-    } else if (_accountFor(ref, accountNumber)?.isActive ?? false) {
+    } else if (_accountFor(ref, accountNumber)?.status ==
+        CoreAccountStatus.active) {
       ResponseHandler.showSuccess('Account unfrozen.');
     }
     return;
@@ -155,7 +163,8 @@ bool _continueUnfreeze(WidgetRef ref, String accountNumber) {
   if (state.phase == AccountFreezePhase.awaitingOtp) return true;
   if (state.message != null) {
     ResponseHandler.showError(state.message!);
-  } else if (_accountFor(ref, accountNumber)?.isActive ?? false) {
+  } else if (_accountFor(ref, accountNumber)?.status ==
+      CoreAccountStatus.active) {
     ResponseHandler.showInfo('This account is not frozen.');
   }
   return false;
