@@ -165,6 +165,10 @@ class AccountIdentityCard extends StatelessWidget {
                           share(box.localToGlobal(Offset.zero) & box.size);
                         },
                         style: OutlinedButton.styleFrom(
+                          // The theme fills outlined buttons with
+                          // surfaceMuted, which is near-white in light mode
+                          // and hides onNavy text; keep the navy showing.
+                          backgroundColor: Colors.transparent,
                           foregroundColor: colors.onNavy,
                           side: BorderSide(color: colors.onNavy),
                         ),
