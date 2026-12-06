@@ -216,6 +216,10 @@ class SettingsGroup extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.bocColors;
     final caption = this.caption;
+    final toned = children.any(
+      (child) => child is SettingsTile && child.tone != null,
+    );
+    final leadingWidth = toned ? settingsToneSize : 24.0;
     return Padding(
       padding: padding,
       child: Column(
@@ -252,7 +256,7 @@ class SettingsGroup extends StatelessWidget {
                     if (index != children.length - 1)
                       Divider(
                         height: 1,
-                        indent: BocSpace.md + 24 + BocSpace.sm,
+                        indent: BocSpace.md + leadingWidth + BocSpace.sm,
                         color: colors.border,
                       ),
                   ],
@@ -265,6 +269,9 @@ class SettingsGroup extends StatelessWidget {
     );
   }
 }
+
+/// Width and height of the coloured square behind a toned [SettingsTile] icon.
+const double settingsToneSize = 40;
 
 /// The coloured square behind a [SettingsTile] icon.
 enum SettingsTileTone { blue, gold, green, neutral }
@@ -414,8 +421,8 @@ class SettingsTile extends StatelessWidget {
         SettingsTileTone.neutral => (colors.surfaceMuted, colors.textPrimary),
       };
       return Container(
-        width: 40,
-        height: 40,
+        width: settingsToneSize,
+        height: settingsToneSize,
         decoration: BoxDecoration(
           color: background,
           borderRadius: BorderRadius.circular(BocRadius.sm),

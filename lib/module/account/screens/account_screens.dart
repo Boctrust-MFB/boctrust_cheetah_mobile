@@ -213,6 +213,16 @@ extension _AccountScreens on _AccountPageState {
     );
   }
 
+  Future<void> _shareFundingDetails(Rect origin, String text) async {
+    try {
+      await SharePlus.instance.share(
+        ShareParams(text: text, sharePositionOrigin: origin),
+      );
+    } catch (_) {
+      if (mounted) showErrorMessage("Couldn't share your account details.");
+    }
+  }
+
   Widget _accountScreen() {
     final profileState = ref.watch(userProfileProvider);
     final profile = profileState.data;
@@ -248,6 +258,7 @@ extension _AccountScreens on _AccountPageState {
         ? null
         : present(funding?.accountName);
     final displayName = profile?.displayName ?? 'BOCTRUST customer';
+    final shareName = accountName ?? present(profile?.displayName);
     final identifier =
         profile?.email ??
         profile?.phoneNumber ??
@@ -307,21 +318,15 @@ extension _AccountScreens on _AccountPageState {
                     (profileState.isLoading && profile == null) ||
                     (tierState.isLoading && tierData == null),
                 accountNumber: accountNumber,
-                accountName: accountName,
                 bankName: bankName,
                 onCopy: funding == null
                     ? null
                     : () => copyFundingAccountNumber(funding),
                 onShare: accountNumber == null
                     ? null
-                    : () => SharePlus.instance.share(
-                        ShareParams(
-                          text: [
-                            accountName ?? displayName,
-                            ?bankName,
-                            accountNumber,
-                          ].join('\n'),
-                        ),
+                    : (origin) => _shareFundingDetails(
+                        origin,
+                        [?shareName, ?bankName, accountNumber].join('\n'),
                       ),
                 onOpenProfile: () => go(AppRoutes.myProfile),
               ),
@@ -463,9 +468,11 @@ extension _AccountScreens on _AccountPageState {
                   onPressed: () => go(AppRoutes.privacyPolicy),
                   child: const Text('Privacy'),
                 ),
-                Text(
-                  '·',
-                  style: TextStyle(color: context.bocColors.textTertiary),
+                ExcludeSemantics(
+                  child: Text(
+                    '·',
+                    style: TextStyle(color: context.bocColors.textTertiary),
+                  ),
                 ),
                 TextButton(
                   style: _footerLinkStyle,

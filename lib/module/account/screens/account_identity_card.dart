@@ -17,7 +17,6 @@ class AccountIdentityCard extends StatelessWidget {
     this.imageUrl,
     this.tier,
     this.accountNumber,
-    this.accountName,
     this.bankName,
     this.onCopy,
     this.onShare,
@@ -39,11 +38,12 @@ class AccountIdentityCard extends StatelessWidget {
   /// only when this is set.
   final String? accountNumber;
 
-  /// Carried for the page's share text; the card itself does not show it.
-  final String? accountName;
   final String? bankName;
   final VoidCallback? onCopy;
-  final VoidCallback? onShare;
+
+  /// Called with the Share button's on-screen bounds, which iPad needs to
+  /// anchor the share sheet.
+  final ValueChanged<Rect>? onShare;
   final VoidCallback onOpenProfile;
 
   @override
@@ -54,6 +54,7 @@ class AccountIdentityCard extends StatelessWidget {
     final bank = bankName;
     final identifier = this.identifier;
     final tier = this.tier;
+    final share = onShare;
 
     return Semantics(
       container: true,
@@ -152,18 +153,24 @@ class AccountIdentityCard extends StatelessWidget {
                       color: colors.onNavyMuted,
                     ),
                   ),
-                if (onShare != null) ...[
+                if (share != null) ...[
                   const SizedBox(height: BocSpace.sm),
                   SizedBox(
                     width: double.infinity,
-                    child: OutlinedButton.icon(
-                      onPressed: onShare,
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: colors.onNavy,
-                        side: BorderSide(color: colors.onNavy),
+                    child: Builder(
+                      builder: (buttonContext) => OutlinedButton.icon(
+                        onPressed: () {
+                          final box =
+                              buttonContext.findRenderObject()! as RenderBox;
+                          share(box.localToGlobal(Offset.zero) & box.size);
+                        },
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: colors.onNavy,
+                          side: BorderSide(color: colors.onNavy),
+                        ),
+                        icon: const Icon(IconsaxPlusLinear.export_1, size: 18),
+                        label: const Text('Share details'),
                       ),
-                      icon: const Icon(IconsaxPlusLinear.export_1, size: 18),
-                      label: const Text('Share details'),
                     ),
                   ),
                 ],
