@@ -29,8 +29,18 @@ class CustomerBankAccountsNotifier
   String get failureMessage => 'Unable to load your account balances.';
 
   @override
-  Future<NotifierState<CustomerBankAccountsData>> fetch() =>
-      ref.read(coreAccountServiceProvider).getBankAccounts();
+  Future<NotifierState<CustomerBankAccountsData>> fetch() async {
+    final previous = state.data; // _load set loading(data: retained) already
+    final result = await ref.read(coreAccountServiceProvider).getBankAccounts();
+    final data = result.data;
+    if (data == null || !result.isDone) return result;
+    return NotifierState.done(
+      data.carryExistingFrom(previous),
+      message: result.message,
+      statusCode: result.statusCode,
+      meta: result.meta,
+    );
+  }
 
   /// Waits for a load that is already running; true when there was one.
   Future<bool> settleLoad() async {

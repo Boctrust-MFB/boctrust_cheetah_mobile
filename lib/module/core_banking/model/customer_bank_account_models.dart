@@ -1,5 +1,7 @@
 import 'package:equatable/equatable.dart';
 
+import 'core_json.dart';
+
 /// Core product code of the customer's main Flex account.
 ///
 /// The same code the User Service catalogue used for the Flex wallet.
@@ -59,11 +61,45 @@ class ExistingBankAccount extends Equatable {
     required this.productName,
     required this.accountNumber,
     this.status,
+    this.productCode,
+    this.balance,
+    this.tier,
+    this.openedOn,
   });
 
   final String productName;
   final String accountNumber;
   final String? status;
+  final String? productCode;
+
+  /// The exact decimal string Core sent; never parsed to double.
+  final String? balance;
+  final String? tier;
+
+  /// The date the account was opened (UTC midnight), from `dateCreated`.
+  final DateTime? openedOn;
+
+  /// [status] read case-insensitively; anything unrecognised is unknown.
+  CoreAccountStatus get coreStatus =>
+      CoreAccountStatus.parse(status?.toLowerCase());
+
+  /// Whether [accountNumber] is a full Core number rather than a masked one.
+  bool get hasFullNumber => isCoreAccountNumber(accountNumber);
+
+  /// ISO 8601 first, then Core's `M/D/YYYY h:mm:ss AM` form. Date only.
+  static DateTime? _parseOpenedOn(Object? value) {
+    final text = _text(value);
+    if (text == null) return null;
+    final iso = DateTime.tryParse(text);
+    if (iso != null) return DateTime.utc(iso.year, iso.month, iso.day);
+    final match = RegExp(r'^(\d{1,2})/(\d{1,2})/(\d{4})').firstMatch(text);
+    if (match == null) return null;
+    return DateTime.utc(
+      int.parse(match.group(3)!),
+      int.parse(match.group(1)!),
+      int.parse(match.group(2)!),
+    );
+  }
 
   /// A row without a product name or any number is dropped (null).
   static ExistingBankAccount? tryParse(Object? json) {
@@ -76,11 +112,23 @@ class ExistingBankAccount extends Equatable {
       productName: productName,
       accountNumber: number,
       status: _text(json['status']),
+      productCode: _text(json['productCode']),
+      balance: _decimalString(json['balance']),
+      tier: _text(json['tier']),
+      openedOn: _parseOpenedOn(json['dateCreated']),
     );
   }
 
   @override
-  List<Object?> get props => [productName, accountNumber, status];
+  List<Object?> get props => [
+    productName,
+    accountNumber,
+    status,
+    productCode,
+    balance,
+    tier,
+    openedOn,
+  ];
 }
 
 enum CoreAccountStatus {
@@ -193,6 +241,7 @@ class CustomerBankAccountsData extends Equatable {
     this.missingProducts = const [],
     this.existingCustomerAction,
     this.existingAccounts,
+    this.existingAccountsStale = false,
   });
 
   factory CustomerBankAccountsData.fromJson(Object? json) {
@@ -248,6 +297,37 @@ class CustomerBankAccountsData extends Equatable {
   /// be reached; an empty list means there are none.
   final List<ExistingBankAccount>? existingAccounts;
 
+  /// True when [existingAccounts] was kept from an earlier load because this
+  /// one could not reach BankOne.
+  final bool existingAccountsStale;
+
+  /// This data, keeping [previous]'s linked accounts (marked stale) when this
+  /// load has none because BankOne was unreachable.
+  CustomerBankAccountsData carryExistingFrom(
+    CustomerBankAccountsData? previous,
+  ) {
+    final kept = previous?.existingAccounts;
+    if (existingAccounts != null || kept == null) return this;
+    return CustomerBankAccountsData(
+      accounts: accounts,
+      missingProducts: missingProducts,
+      existingCustomerAction: existingCustomerAction,
+      existingAccounts: kept,
+      existingAccountsStale: true,
+    );
+  }
+
+  /// The linked account with [accountNumber], only when Core sent its full
+  /// number; null otherwise.
+  ExistingBankAccount? linkedAccount(String accountNumber) {
+    for (final account in existingAccounts ?? const <ExistingBankAccount>[]) {
+      if (account.accountNumber == accountNumber && account.hasFullNumber) {
+        return account;
+      }
+    }
+    return null;
+  }
+
   /// This data with [account] replacing the row that has its account number;
   /// unchanged when no row matches.
   CustomerBankAccountsData withAccount(CustomerBankAccount account) =>
@@ -261,6 +341,7 @@ class CustomerBankAccountsData extends Equatable {
         missingProducts: missingProducts,
         existingCustomerAction: existingCustomerAction,
         existingAccounts: existingAccounts,
+        existingAccountsStale: existingAccountsStale,
       );
 
   /// The single Flex account in any status, or null when it is absent or
@@ -286,5 +367,6 @@ class CustomerBankAccountsData extends Equatable {
     missingProducts,
     existingCustomerAction,
     existingAccounts,
+    existingAccountsStale,
   ];
 }
