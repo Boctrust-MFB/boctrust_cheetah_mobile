@@ -51,6 +51,16 @@ class _AccountFreezeScreenState extends FlowPageState<AccountFreezeScreen> {
     }
     final accountsState = ref.watch(customerBankAccountsProvider);
     final accounts = accountsState.data?.accounts;
+    final linked =
+        ref
+            .watch(
+              featureAvailabilityProvider(
+                FeatureCapability.linkedAccountFreeze,
+              ),
+            )
+            .isAvailable
+        ? _freezableLinked(accountsState.data)
+        : const <ExistingBankAccount>[];
     return popScope(
       AppScaffold(
         title: 'Freeze an account',
@@ -93,10 +103,35 @@ class _AccountFreezeScreenState extends FlowPageState<AccountFreezeScreen> {
                 Padding(
                   padding: const EdgeInsets.only(bottom: BocSpace.sm),
                   child: _AccountFreezeRow(
-                    account: account,
+                    accountNumber: account.accountNumber,
+                    productName: account.productName,
+                    status: account.status,
                     onContactSupport: () => go(AppRoutes.support),
                   ),
                 ),
+            if (accounts != null && linked.isNotEmpty) ...[
+              const SizedBox(height: BocSpace.xs),
+              Padding(
+                padding: const EdgeInsets.only(bottom: BocSpace.sm),
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    'Other BOCTrust accounts',
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                ),
+              ),
+              for (final account in linked)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: BocSpace.sm),
+                  child: _AccountFreezeRow(
+                    accountNumber: account.accountNumber,
+                    productName: account.productName,
+                    status: account.coreStatus,
+                    onContactSupport: () => go(AppRoutes.support),
+                  ),
+                ),
+            ],
           ],
         ),
       ),
@@ -104,25 +139,40 @@ class _AccountFreezeScreenState extends FlowPageState<AccountFreezeScreen> {
   }
 }
 
+/// Linked rows with a full number; none for a stale list, whose status is
+/// not fresh.
+List<ExistingBankAccount> _freezableLinked(CustomerBankAccountsData? data) {
+  if (data == null || data.existingAccountsStale) return const [];
+  return [
+    for (final account
+        in data.existingAccounts ?? const <ExistingBankAccount>[])
+      if (account.hasFullNumber) account,
+  ];
+}
+
 class _AccountFreezeRow extends ConsumerWidget {
   const _AccountFreezeRow({
-    required this.account,
+    required this.accountNumber,
+    required this.productName,
+    required this.status,
     required this.onContactSupport,
   });
 
-  final CustomerBankAccount account;
+  final String accountNumber;
+  final String productName;
+  final CoreAccountStatus status;
   final VoidCallback onContactSupport;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final colors = context.bocColors;
-    final number = account.accountNumber;
+    final number = accountNumber;
     final freeze = ref.watch(accountFreezeProvider(number));
     final bankFrozen =
         ref.watch(accountFreezeMemoryProvider)[number] == CoreFrozenBy.admin ||
         freeze.phase == AccountFreezePhase.bankFrozen;
-    final frozen = account.status == CoreAccountStatus.frozen;
+    final frozen = status == CoreAccountStatus.frozen;
     final unconfirmed = freeze.errorKind == AccountFreezeErrorKind.unconfirmed;
     return Container(
       padding: const EdgeInsets.all(BocSpace.md),
@@ -138,14 +188,14 @@ class _AccountFreezeRow extends ConsumerWidget {
             children: [
               Expanded(
                 child: Text(
-                  account.productName,
+                  productName,
                   style: theme.textTheme.titleSmall?.copyWith(
                     fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
               Text(
-                _status(account.status),
+                _status(status),
                 style: theme.textTheme.labelMedium?.copyWith(
                   color: colors.textSecondary,
                 ),
@@ -184,7 +234,7 @@ class _AccountFreezeRow extends ConsumerWidget {
                   .read(accountFreezeProvider(number).notifier)
                   .refreshStatus(),
             ),
-          ] else if (account.isActive) ...[
+          ] else if (status == CoreAccountStatus.active) ...[
             const SizedBox(height: BocSpace.sm),
             SecondaryButton(
               label: 'Freeze account',
