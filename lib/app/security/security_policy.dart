@@ -159,9 +159,12 @@ AccessReason _ownAccess(
   SubjectRestrictions restrictions,
 ) {
   final status = policy.features[permission];
+  final teaser =
+      status == FeatureStatus.comingSoon &&
+      securityTeaserPermissionIds.contains(permission);
   if (status != FeatureStatus.live &&
       status != FeatureStatus.pilot &&
-      status != FeatureStatus.comingSoon) {
+      !teaser) {
     return AccessReason.featureDisabled;
   }
   if (restrictions.features.contains(permission)) {

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../app/auth_navigation_provider.dart';
 import '../../../app/preferences.dart';
 import '../../../app/route_arguments.dart';
+import '../../../app/security/security_access_controller.dart';
 import '../../../app/services.dart';
 import '../../../helper/device_identity_service.dart';
 import '../../../helper/fcm_service.dart';
@@ -104,6 +105,12 @@ class SignupFlowNotifier extends Notifier<NotifierState<SignupFlowData>> {
     final context = state.data;
     if (context == null || context.stage != SignupFlowStage.awaitingOtp) {
       _localError('Signup OTP cannot be requested from this step.');
+      return;
+    }
+    // Shared OTP endpoint: new-device login being on must not resend a
+    // signup code.
+    if (!ref.read(securityAccessProvider).allows('auth.signup.otp')) {
+      state = NotifierState.error(securityDeniedMessage, data: context);
       return;
     }
     state = NotifierState.loading(data: context);

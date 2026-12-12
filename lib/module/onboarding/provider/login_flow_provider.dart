@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/auth_navigation_provider.dart';
 import '../../../app/bootstrap_provider.dart';
+import '../../../app/security/security_access_controller.dart';
 import '../../../app/services.dart';
 import '../../../helper/device_identity_service.dart';
 import '../../../helper/fcm_service.dart';
@@ -179,6 +180,16 @@ class LoginFlowNotifier extends Notifier<NotifierState<LoginFlowData>> {
     bool clearPasswordOnFailure = false,
   }) async {
     final attempt = _attempt;
+    // The OTP endpoint is shared with signup, so this flow's own switch is
+    // checked here: signup being on must not issue a new-device code.
+    if (!ref.read(securityAccessProvider).allows('auth.login.newDeviceOtp')) {
+      state = NotifierState.error(securityDeniedMessage, data: failureContext);
+      if (clearPasswordOnFailure) {
+        _clearSecrets();
+        _finish(LoginAttemptOutcome.requestFailure);
+      }
+      return;
+    }
     state = NotifierState.loading(data: context);
     final request = context.identifierType == IdentifierType.phoneNumber
         ? RequestOtpRequest.phone(

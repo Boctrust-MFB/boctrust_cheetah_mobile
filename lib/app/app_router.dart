@@ -223,7 +223,9 @@ class AppRouter {
       final gated = AppRoutes.privateRoutes.contains(name)
           ? PrivateRouteGate(routeName: name, child: screen)
           : screen;
-      return securityShellRoutes.contains(name)
+      // A hub route opens the tab shell, which gates each hub itself; gating
+      // the whole shell on Home would strand a customer with Home off.
+      return securityShellRoutes.contains(name) || sectionForRoute(name) != null
           ? gated
           : FeatureRouteGate(permission: routePermissions[name], child: gated);
     }

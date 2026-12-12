@@ -15,6 +15,9 @@ import 'security_policy.dart';
 
 /// Activated values older than this, with no successful fetch since, are
 /// not trusted: protected content waits behind the security shell.
+/// Shown when a flow's own permission refuses a request before it is sent.
+const securityDeniedMessage = "This feature isn't available right now.";
+
 const securityPolicyMaxAge = Duration(hours: 12);
 
 /// Highest policy version this install has activated. A lower one is never
@@ -190,10 +193,11 @@ class SecurityAccessController extends Notifier<SecurityAccessState> {
     SubjectRestrictions restrictions;
     try {
       final config = await _remote.config();
+      // A negative age means the clock was set back past the last fetch:
+      // treat it as stale so an old allow cannot be revived.
+      final age = DateTime.now().difference(config.lastFetchTime);
       final fresh =
-          fetchedNow ||
-          DateTime.now().difference(config.lastFetchTime) <
-              securityPolicyMaxAge;
+          fetchedNow || (!age.isNegative && age < securityPolicyMaxAge);
       policy = fresh
           ? _acceptVersion(
               SecurityPolicy.parse(

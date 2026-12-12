@@ -109,6 +109,7 @@ class StartupGateNotifier extends Notifier<NotifierState<StartupGateData>> {
       );
       return;
     }
+    ref.read(postLoginBootstrapProvider.notifier).hydrate();
     _publish(destination);
   }
 

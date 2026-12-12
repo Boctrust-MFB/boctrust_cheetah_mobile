@@ -131,6 +131,11 @@ const securityPermissionIds = <String>{
 /// restriction list. This is code, so a config edit cannot reclassify a
 /// transfer as a read. Transfer status and freeze are deliberately absent:
 /// they must keep working during a money-movement lockdown.
+/// The only permissions `comingSoon` admits: each is a teaser page with a
+/// notify-me action and no API operation. Anywhere else `comingSoon` is
+/// off, so announcing a built feature never switches it on.
+const securityTeaserPermissionIds = {'products.loans', 'products.cards'};
+
 const debitPermissionIds = <String>{
   'funding.card',
   'funding.wallet',

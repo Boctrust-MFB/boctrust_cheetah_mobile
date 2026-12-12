@@ -66,7 +66,12 @@ const securityOperations = <SecurityOperation>[
 
   // Entry and authentication.
   SecurityOperation(_u, 'POST', ApiEndpoints.signup, {'auth.signup'}),
-  SecurityOperation(_u, 'POST', ApiEndpoints.requestOtp, {'auth.signup.otp'}),
+  // Shared by signup resend and new-device login; each flow also checks its
+  // own permission before sending (see their notifiers).
+  SecurityOperation(_u, 'POST', ApiEndpoints.requestOtp, {
+    'auth.signup.otp',
+    'auth.login.newDeviceOtp',
+  }),
   SecurityOperation(_u, 'POST', ApiEndpoints.verifyAccount, {
     'auth.signup.otp',
   }),
@@ -107,12 +112,18 @@ const securityOperations = <SecurityOperation>[
   SecurityOperation(_u, 'POST', ApiEndpoints.changePassword, {
     'security.passwordChange',
   }),
+  // Re-authentication before a sensitive change, shared by several flows.
   SecurityOperation(_u, 'POST', ApiEndpoints.verifyCurrentPassword, {
     'security.passwordChange',
+    'security.biometricEnrollment',
+    'auth.login.biometric',
   }),
   SecurityOperation(_u, 'POST', ApiEndpoints.changePin, {'security.pinChange'}),
   SecurityOperation(_u, 'POST', ApiEndpoints.verifyCurrentPin, {
     'security.pinChange',
+    'security.biometricEnrollment',
+    'transfers.biometricAuthorization',
+    'account.delete',
   }),
 
   // Profile, home and notifications.
