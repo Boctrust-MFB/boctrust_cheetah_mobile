@@ -8,6 +8,8 @@ import 'api_failure_classifier.dart';
 import 'api_logger.dart';
 import 'error_reporting.dart';
 import 'interceptors.dart';
+import 'security/security_access_controller.dart';
+import 'security/security_operations.dart';
 import 'services.dart';
 import 'session_expiry_coordinator.dart';
 
@@ -24,8 +26,15 @@ typedef _Mapped<T> = ({
 });
 
 /// The Dio shared by the User and Core transports: JSON headers, 30 second
-/// timeouts, and the [auth] interceptor followed by logging and activity.
-Dio buildApiDio(String baseUrl, AuthInterceptor auth) {
+/// timeouts, the security operation gate, then the [auth] interceptor,
+/// logging and activity. The gate runs first, so a refused request never
+/// reads the token or reaches the log.
+Dio buildApiDio(
+  String baseUrl,
+  AuthInterceptor auth, {
+  required ApiBackend backend,
+  required bool Function(String permission) allows,
+}) {
   final dio = Dio(
     BaseOptions(
       baseUrl: baseUrl,
@@ -38,6 +47,7 @@ Dio buildApiDio(String baseUrl, AuthInterceptor auth) {
     ),
   );
   dio.interceptors.addAll([
+    SecurityOperationInterceptor(backend: backend, allows: allows),
     auth,
     LoggingInterceptor(
       includeSensitiveData: Env.logsSensitiveData,
@@ -58,6 +68,8 @@ final dioProvider = Provider<Dio>((ref) {
       expireSessionOnce: () =>
           ref.read(sessionExpiryCoordinatorProvider).expireOnce(),
     ),
+    backend: ApiBackend.user,
+    allows: (permission) => ref.read(securityAccessProvider).allows(permission),
   );
 });
 
@@ -321,6 +333,25 @@ class ApiService {
           statusCode: 401,
           localSessionExpired: true,
           sessionExpiryHandled: noAuth,
+        ),
+        parserStack: null,
+        body: null,
+      );
+    }
+
+    // Refused on the device by the security policy: never sent, and not a
+    // session failure, so the session is kept and nothing is reported.
+    if (error.error is SecurityDenied) {
+      return (
+        response: ServiceResponse<T>(
+          status: ServiceStatus.blocked,
+          message: "This feature isn't available right now.",
+          errorCode: 'FEATURE_DISABLED',
+          noAuth: noAuth,
+        ),
+        outcome: ApiOutcome(
+          backend: _backend,
+          dioType: DioExceptionType.cancel,
         ),
         parserStack: null,
         body: null,

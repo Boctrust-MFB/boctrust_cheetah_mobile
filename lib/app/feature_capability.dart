@@ -2,6 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'api_endpoints.dart';
 import 'core_api_endpoints.dart';
+import 'security/security_access_controller.dart';
+import 'security/security_catalog.dart';
 import 'services.dart';
 
 /// The service an operation belongs to. User and Core paths are never
@@ -711,14 +713,24 @@ final configuredApiBackendsProvider = Provider<Set<ApiBackend>>(
 
 /// Screens read availability through this provider so tests can override a
 /// single capability without touching the registry.
+///
+/// A ready capability is also checked against the security policy: its
+/// permission must be allowed for the signed-in subject, so a Remote Config
+/// switch can only take a capability away, never add an unready one.
 final featureAvailabilityProvider =
-    Provider.family<FeatureAvailability, FeatureCapability>(
-      (ref, capability) => availabilityFor(
+    Provider.family<FeatureAvailability, FeatureCapability>((ref, capability) {
+      final readiness = availabilityFor(
         capabilityRequirements[capability],
         configuredBackends: ref.watch(configuredApiBackendsProvider),
         staging: ref.watch(stagingModeProvider),
-      ),
-    );
+      );
+      if (!readiness.isAvailable) return readiness;
+      final permission = capabilityPermissions[capability];
+      final allowed =
+          permission != null &&
+          ref.watch(securityPermissionProvider(permission));
+      return allowed ? readiness : FeatureAvailability.unavailable;
+    });
 
 extension FeatureAvailabilityX on FeatureAvailability {
   bool get isAvailable => this == FeatureAvailability.available;

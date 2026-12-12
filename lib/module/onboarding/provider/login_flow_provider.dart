@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../app/auth_navigation_provider.dart';
 import '../../../app/bootstrap_provider.dart';
 import '../../../app/services.dart';
-import '../../../app/update/update_policy_service.dart';
 import '../../../helper/device_identity_service.dart';
 import '../../../helper/fcm_service.dart';
 import '../../../utils/auth_input.dart';
@@ -277,15 +276,10 @@ class LoginFlowNotifier extends Notifier<NotifierState<LoginFlowData>> {
     await _submitLogin(retryContext);
   }
 
-  /// The store review account signs in with the token set in Remote Config,
-  /// so the reviewer's phone is not treated as a new device.
-  Future<String> _deviceTokenFor(String identifier) async {
-    final reviewToken = await ref
-        .read(updatePolicyServiceProvider)
-        .storeReviewDeviceToken(identifier);
-    if (reviewToken != null) return reviewToken;
-    return ref.read(deviceIdentityServiceProvider).getOrCreate();
-  }
+  /// Always this phone's own token: no Remote Config value can stand in for
+  /// it, so new-device verification applies to every account.
+  Future<String> _deviceTokenFor(String identifier) =>
+      ref.read(deviceIdentityServiceProvider).getOrCreate();
 
   Future<void> _establishSession(LoginData dto, LoginFlowData context) async {
     final attempt = _attempt;

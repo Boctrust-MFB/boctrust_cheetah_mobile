@@ -70,10 +70,13 @@ class DioSignedUploadClient implements SignedUploadClient {
   final Logger _logger;
   final AppErrorReporter _reporter;
 
-  /// Production release builds only: log event, method, full URL, status and
-  /// duration. Headers, response bodies and exception text are dropped. The
-  /// signed URL stays by decision; it is a bearer credential until it expires.
+  /// Production release builds only: log event, method, URL origin, status
+  /// and duration. Headers, response bodies and exception text are dropped.
   final bool releaseLogPolicy;
+
+  /// Only the origin: the signed path and query are a bearer credential
+  /// until they expire, so no environment logs them.
+  static String _urlForLog(Uri url) => '${url.scheme}://${url.host}/[REDACTED]';
 
   /// Reports a failed upload. Never throws, and never carries the signed URL,
   /// its query, the headers or the exception text.
@@ -124,7 +127,7 @@ class DioSignedUploadClient implements SignedUploadClient {
     _logger.i({
       'event': 'UPLOAD_REQUEST',
       'method': 'PUT',
-      'url': url.toString(),
+      'url': _urlForLog(url),
       if (!releaseLogPolicy) ...{
         'headers': headers,
         'body': '<binary ${bytes.length} bytes>',
@@ -150,7 +153,7 @@ class DioSignedUploadClient implements SignedUploadClient {
       _logger.i({
         'event': 'UPLOAD_RESPONSE',
         if (releaseLogPolicy) 'method': 'PUT',
-        'url': url.toString(),
+        'url': _urlForLog(url),
         'status': statusCode,
         'durationMs': duration.inMilliseconds,
         if (!isSuccess && !releaseLogPolicy) 'body': response.data,
@@ -169,7 +172,7 @@ class DioSignedUploadClient implements SignedUploadClient {
       _logger.e({
         'event': 'UPLOAD_ERROR',
         if (releaseLogPolicy) 'method': 'PUT',
-        'url': url.toString(),
+        'url': _urlForLog(url),
         'status': statusCode,
         'durationMs': DateTime.now().difference(startedAt).inMilliseconds,
         'type': error.type.name,

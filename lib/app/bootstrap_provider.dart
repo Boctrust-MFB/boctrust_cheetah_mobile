@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../helper/secure_storage.dart';
+import '../module/account/provider/user_providers.dart';
 import '../module/onboarding/model/auth_flow_models.dart';
 import '../module/onboarding/provider/auth_session_provider.dart';
 import '../module/onboarding/provider/fcm_token_provider.dart';
@@ -8,6 +9,7 @@ import '../module/onboarding/provider/post_login_bootstrap_provider.dart';
 import 'auth_navigation_provider.dart';
 import 'preferences.dart';
 import 'private_user_state.dart';
+import 'security/security_access_controller.dart';
 import 'services.dart';
 
 final startupGateProvider =
@@ -89,6 +91,21 @@ class StartupGateNotifier extends Notifier<NotifierState<StartupGateData>> {
         errors: bootstrap.errors,
         meta: bootstrap.meta,
         noAuth: bootstrap.noAuth,
+      );
+      return;
+    }
+    // The subject's restriction lists resolve before any private route
+    // opens. A failed fetch keeps the customer on the retry screen.
+    final profile = ref.read(userProfileProvider).data;
+    final security = ref.read(securityAccessProvider.notifier);
+    final resolved = profile != null && await security.resolveSubject(profile);
+    if (!resolved) {
+      if (ref.read(securityAccessProvider).phase == SecurityPhase.blocked) {
+        return;
+      }
+      state = const NotifierState.error(
+        "We couldn't confirm your access. Check your connection and try again.",
+        data: StartupGateData(stage: StartupGateStage.profileError),
       );
       return;
     }

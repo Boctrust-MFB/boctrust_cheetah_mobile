@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../../../app/security/security_gates.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/services.dart';
@@ -155,19 +156,22 @@ class _TransferIdentityPanelState extends ConsumerState<TransferIdentityPanel> {
       final bvn = challenge.bvn;
       final outcome = await Navigator.of(context).push<KycCaptureOutcome>(
         MaterialPageRoute(
-          builder: (_) => DojahCaptureScreen(
-            widgetId: widgetId,
-            referenceId: challenge.dojahReference!,
-            operation: KycOperation.identity,
-            bvn: bvn == null
-                ? null
-                : dojahCaptureBvn(
-                    bvn,
-                    environment: Env.isStaging
-                        ? KycProviderEnvironment.sandbox.wireValue
-                        : null,
-                  ),
-            email: email,
+          builder: (_) => FeatureRouteGate(
+            permission: 'transfers',
+            child: DojahCaptureScreen(
+              widgetId: widgetId,
+              referenceId: challenge.dojahReference!,
+              operation: KycOperation.identity,
+              bvn: bvn == null
+                  ? null
+                  : dojahCaptureBvn(
+                      bvn,
+                      environment: Env.isStaging
+                          ? KycProviderEnvironment.sandbox.wireValue
+                          : null,
+                    ),
+              email: email,
+            ),
           ),
         ),
       );
@@ -245,7 +249,10 @@ class _TransferIdentityPanelState extends ConsumerState<TransferIdentityPanel> {
           label: 'Privacy policy',
           onPressed: () => Navigator.of(context).push<void>(
             MaterialPageRoute(
-              builder: (_) => const LegalDocumentScreen.privacy(),
+              builder: (_) => const FeatureRouteGate(
+                permission: 'legal.privacy',
+                child: LegalDocumentScreen.privacy(),
+              ),
             ),
           ),
         ),

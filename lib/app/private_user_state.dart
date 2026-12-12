@@ -18,11 +18,14 @@ import '../module/kyc/provider/kyc_status_provider.dart';
 import '../module/notifications/provider/user_notification_providers.dart';
 import '../module/savings/service/savings_reminder_service.dart';
 import '../module/send/provider/transaction_provider.dart';
+import 'security/security_access_controller.dart';
 
 /// Drops every feature's per-user state, so the next account signed in on this
 /// device never sees the previous user's profile, KYC, or balances. Logout,
 /// session expiry, and sign-in all go through this one list.
 void clearPrivateUserState(Ref ref) {
+  // The next fetch resolves no restriction until a new subject signs in.
+  ref.read(securityAccessProvider.notifier).clearSubject();
   ref.read(userProfileProvider.notifier).clear();
   ref.read(userTierProvider.notifier).clear();
   ref.read(userHomeProvider.notifier).clear();
