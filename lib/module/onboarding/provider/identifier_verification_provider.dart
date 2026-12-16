@@ -24,6 +24,13 @@ class IdentifierVerificationNotifier
   NotifierState<IdentifierVerificationFlowData> build() =>
       const NotifierState.idle(data: IdentifierVerificationFlowData());
 
+  /// Clears a field error once the customer edits the field.
+  void clearFieldError() {
+    if (state.isError && state.errors.isNotEmpty) {
+      state = NotifierState.idle(data: state.data);
+    }
+  }
+
   Future<void> initiateEmail(String rawEmail) async {
     final email = normalizeEmailAddress(rawEmail);
     await _initiate(

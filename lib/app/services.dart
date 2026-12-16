@@ -158,6 +158,7 @@ class ServiceResponse<T> extends Equatable {
     this.errors = const [],
     this.meta,
     this.noAuth = false,
+    this.retryAfter,
   });
 
   const ServiceResponse.success(
@@ -188,6 +189,7 @@ class ServiceResponse<T> extends Equatable {
     List<Object?> errors = const [],
     ApiMeta? meta,
     bool noAuth = false,
+    Duration? retryAfter,
   }) : this(
          status: ServiceStatus.error,
          message: message,
@@ -196,6 +198,7 @@ class ServiceResponse<T> extends Equatable {
          errors: errors,
          meta: meta,
          noAuth: noAuth,
+         retryAfter: retryAfter,
        );
 
   const ServiceResponse.blocked(String message)
@@ -210,6 +213,9 @@ class ServiceResponse<T> extends Equatable {
   final ApiMeta? meta;
   final bool noAuth;
 
+  /// How long the server asked the client to wait, from `Retry-After`.
+  final Duration? retryAfter;
+
   bool get isSuccess => status == ServiceStatus.success;
   bool get isBlocked => status == ServiceStatus.blocked;
 
@@ -223,6 +229,7 @@ class ServiceResponse<T> extends Equatable {
     errors,
     meta,
     noAuth,
+    retryAfter,
   ];
 }
 
@@ -236,6 +243,7 @@ class NotifierState<T> extends Equatable {
     this.errors = const [],
     this.meta,
     this.noAuth = false,
+    this.retryAfter,
   });
 
   const NotifierState.idle({T? data})
@@ -268,6 +276,7 @@ class NotifierState<T> extends Equatable {
     List<Object?> errors = const [],
     ApiMeta? meta,
     bool noAuth = false,
+    Duration? retryAfter,
   }) : this(
          status: ServiceStatus.error,
          data: data,
@@ -277,6 +286,7 @@ class NotifierState<T> extends Equatable {
          errors: errors,
          meta: meta,
          noAuth: noAuth,
+         retryAfter: retryAfter,
        );
   const NotifierState.blocked(String message, {T? data})
     : this(status: ServiceStatus.blocked, data: data, message: message);
@@ -291,6 +301,7 @@ class NotifierState<T> extends Equatable {
   final List<Object?> errors;
   final ApiMeta? meta;
   final bool noAuth;
+  final Duration? retryAfter;
 
   bool get isLoading => status == ServiceStatus.loading;
   bool get isDone => status == ServiceStatus.success;
@@ -305,6 +316,7 @@ class NotifierState<T> extends Equatable {
     List<Object?>? errors,
     Object? meta = _unset,
     bool? noAuth,
+    Object? retryAfter = _unset,
   }) {
     return NotifierState<T>(
       status: status ?? this.status,
@@ -319,6 +331,9 @@ class NotifierState<T> extends Equatable {
       errors: errors ?? this.errors,
       meta: identical(meta, _unset) ? this.meta : meta as ApiMeta?,
       noAuth: noAuth ?? this.noAuth,
+      retryAfter: identical(retryAfter, _unset)
+          ? this.retryAfter
+          : retryAfter as Duration?,
     );
   }
 
@@ -332,6 +347,7 @@ class NotifierState<T> extends Equatable {
     errors: errors,
     meta: meta,
     noAuth: noAuth,
+    retryAfter: retryAfter,
   );
 
   NotifierState<R> mapData<R>(R? Function(T? data) transform) {
@@ -344,6 +360,7 @@ class NotifierState<T> extends Equatable {
       errors: errors,
       meta: meta,
       noAuth: noAuth,
+      retryAfter: retryAfter,
     );
   }
 
@@ -377,6 +394,7 @@ class NotifierState<T> extends Equatable {
       errors: response.errors,
       meta: response.meta,
       noAuth: response.noAuth,
+      retryAfter: response.retryAfter,
     );
   }
 
@@ -390,6 +408,7 @@ class NotifierState<T> extends Equatable {
     errors,
     meta,
     noAuth,
+    retryAfter,
   ];
 }
 

@@ -15,6 +15,8 @@ import '../../onboarding/model/auth_enums.dart';
 import '../../onboarding/model/auth_flow_models.dart';
 import '../../onboarding/provider/identifier_verification_provider.dart';
 import '../../onboarding/provider/test_otp_provider.dart';
+import '../../onboarding/screens/auth_widgets.dart'
+    show AuthFieldError, emailFieldError;
 import '../model/user_profile_model.dart';
 import '../provider/user_providers.dart';
 
@@ -51,6 +53,10 @@ extension ContactVerification on ConsumerState {
               final awaitingOtp =
                   state.data?.stage == IdentifierVerificationStage.awaitingOtp;
               final showingOtp = awaitingOtp || keepOtpStepVisible;
+              // The provider rejected the email: shown under the field.
+              final emailError = phone || showingOtp
+                  ? null
+                  : emailFieldError(state);
               final expiresAt = state.data?.otpExpiresAt;
               final now = DateTime.now().toUtc();
               final cooldownLeft = codeSentAt == null
@@ -206,7 +212,11 @@ extension ContactVerification on ConsumerState {
                           label: 'Email address',
                           controller: identifierController,
                           keyboardType: TextInputType.emailAddress,
+                          onChanged: (_) => modalRef
+                              .read(identifierVerificationProvider.notifier)
+                              .clearFieldError(),
                         ),
+                        if (emailError != null) AuthFieldError(emailError),
                       ] else ...[
                         AppTextField(
                           label: 'Phone number',
@@ -237,7 +247,7 @@ extension ContactVerification on ConsumerState {
                                 },
                         ),
                       ],
-                      if (state.isError) ...[
+                      if (state.isError && emailError == null) ...[
                         const SizedBox(height: 12),
                         Text(
                           state.message ?? 'Verification failed.',

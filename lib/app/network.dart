@@ -1,3 +1,5 @@
+import 'dart:io' show HttpDate;
+
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -253,6 +255,7 @@ class ApiService {
           errorCode: json['code'] as String?,
           errors: _errors(json['errors']),
           meta: meta,
+          retryAfter: _retryAfter(response.headers),
         ),
         outcome: _envelopeOutcome(statusCode, json),
         parserStack: null,
@@ -340,6 +343,7 @@ class ApiService {
           errors: _errors(json['errors']),
           meta: ApiMeta.fromJson(json['meta']),
           noAuth: noAuth,
+          retryAfter: _retryAfter(error.response?.headers),
         ),
         outcome: _envelopeOutcome(
           statusCode,
@@ -357,6 +361,7 @@ class ApiService {
         _transportMessage(error),
         statusCode: statusCode,
         noAuth: noAuth,
+        retryAfter: _retryAfter(error.response?.headers),
       ),
       outcome: ApiOutcome(
         backend: _backend,
@@ -367,6 +372,22 @@ class ApiService {
       parserStack: null,
       body: body,
     );
+  }
+
+  /// The wait the server asked for in `Retry-After`, as delta-seconds or an
+  /// HTTP-date, or null when the header is missing or unreadable. Only this
+  /// header is read; no other header is exposed.
+  static Duration? _retryAfter(Headers? headers) {
+    final value = headers?.value('retry-after')?.trim();
+    if (value == null || value.isEmpty) return null;
+    final seconds = int.tryParse(value);
+    if (seconds != null) return seconds < 0 ? null : Duration(seconds: seconds);
+    try {
+      final wait = HttpDate.parse(value).difference(DateTime.now().toUtc());
+      return wait.isNegative ? Duration.zero : wait;
+    } catch (_) {
+      return null;
+    }
   }
 
   /// A JSON object body is an envelope when it carries `success`; as in
