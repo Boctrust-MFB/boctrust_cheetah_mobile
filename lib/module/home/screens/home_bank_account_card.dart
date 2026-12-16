@@ -125,10 +125,13 @@ class HomeBankAccountCard extends StatelessWidget {
                       ),
                       onPressed: onToggle,
                       color: _mint,
-                      icon: Icon(
-                        balanceHidden
-                            ? IconsaxPlusLinear.eye_slash
-                            : IconsaxPlusLinear.eye,
+                      icon: BocAnimatedIcon(
+                        state: balanceHidden,
+                        child: Icon(
+                          balanceHidden
+                              ? IconsaxPlusLinear.eye_slash
+                              : IconsaxPlusLinear.eye,
+                        ),
                       ),
                     ),
                   ],

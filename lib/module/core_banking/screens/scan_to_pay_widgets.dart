@@ -155,10 +155,14 @@ class ScanBarButton extends StatelessWidget {
     required this.onPressed,
     this.active = false,
     this.busy = false,
+    this.iconState,
     super.key,
   });
 
   final IconData icon;
+
+  /// When set, glyph changes crossfade; the button still owns semantics.
+  final Object? iconState;
   final String tooltip;
   final VoidCallback? onPressed;
   final bool active;
@@ -183,7 +187,9 @@ class ScanBarButton extends StatelessWidget {
               color: Colors.white,
             ),
           )
-        : Icon(icon, size: 22),
+        : iconState == null
+        ? Icon(icon, size: 22)
+        : BocAnimatedIcon(state: iconState!, child: Icon(icon, size: 22)),
   );
 }
 

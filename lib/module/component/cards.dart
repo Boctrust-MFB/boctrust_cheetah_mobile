@@ -237,10 +237,15 @@ class BalanceCard extends StatelessWidget {
                 IconButton(
                   tooltip: hidden ? 'Show balance' : 'Hide balance',
                   onPressed: onToggle,
-                  icon: SvgPicture.asset(
-                    hidden ? 'assets/svg/eye_slash.svg' : 'assets/svg/eye.svg',
-                    width: 20,
-                    height: 20,
+                  icon: BocAnimatedIcon(
+                    state: hidden,
+                    child: SvgPicture.asset(
+                      hidden
+                          ? 'assets/svg/eye_slash.svg'
+                          : 'assets/svg/eye.svg',
+                      width: 20,
+                      height: 20,
+                    ),
                   ),
                 ),
               ],
