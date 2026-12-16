@@ -606,6 +606,7 @@ extension _AccountControlScreens on _AccountPageState {
                 title: 'Transactions',
                 subtitle: 'Money in and out of your accounts',
                 value: prefs.transactions,
+                squashMotion: true,
                 onChanged: (value) =>
                     notifier.update(prefs.copyWith(transactions: value)),
               ),
@@ -615,6 +616,7 @@ extension _AccountControlScreens on _AccountPageState {
                 title: 'Savings reminders',
                 subtitle: 'Upcoming auto-saves and goal progress',
                 value: prefs.savingsReminders,
+                squashMotion: true,
                 onChanged: (value) =>
                     notifier.update(prefs.copyWith(savingsReminders: value)),
               ),
@@ -624,6 +626,7 @@ extension _AccountControlScreens on _AccountPageState {
                 title: 'Offers and news',
                 subtitle: 'New products and promotions',
                 value: prefs.marketing,
+                squashMotion: true,
                 onChanged: (value) =>
                     notifier.update(prefs.copyWith(marketing: value)),
               ),
@@ -691,6 +694,7 @@ extension _AccountControlScreens on _AccountPageState {
                 title: 'High contrast',
                 subtitle: 'Darker text and borders',
                 value: prefs.highContrast,
+                squashMotion: true,
                 onChanged: (value) =>
                     notifier.update(prefs.copyWith(highContrast: value)),
               ),
@@ -700,6 +704,7 @@ extension _AccountControlScreens on _AccountPageState {
                 title: 'Bold text',
                 subtitle: 'Make all text bold',
                 value: prefs.boldText,
+                squashMotion: true,
                 onChanged: (value) =>
                     notifier.update(prefs.copyWith(boldText: value)),
               ),

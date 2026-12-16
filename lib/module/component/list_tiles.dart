@@ -290,10 +290,12 @@ class SettingsTile extends StatelessWidget {
     this.tone,
     super.key,
   }) : _toggleValue = null,
-       _onToggle = null;
+       _onToggle = null,
+       squashMotion = false;
 
   /// A row whose whole surface toggles [value]. A null [onChanged] disables
-  /// the row, e.g. for a capability that is not available yet.
+  /// the row, e.g. for a capability that is not available yet. [squashMotion]
+  /// swaps the Material switch for [BocSquashSwitch].
   const SettingsTile.toggle({
     required this.icon,
     required this.title,
@@ -303,6 +305,7 @@ class SettingsTile extends StatelessWidget {
     this.trailing,
     this.titleColor,
     this.tone,
+    this.squashMotion = false,
     super.key,
   }) : onTap = null,
        iconUrl = null,
@@ -329,6 +332,9 @@ class SettingsTile extends StatelessWidget {
   final bool? _toggleValue;
   final ValueChanged<bool>? _onToggle;
 
+  /// Draws the toggle as a [BocSquashSwitch]; only device preferences opt in.
+  final bool squashMotion;
+
   @override
   Widget build(BuildContext context) {
     final colors = context.bocColors;
@@ -342,7 +348,9 @@ class SettingsTile extends StatelessWidget {
     final stackTrailing = MediaQuery.textScalerOf(context).scale(1) > 1.3;
     final Widget end = isToggle
         ? ExcludeSemantics(
-            child: Switch(value: toggleValue, onChanged: onToggle),
+            child: squashMotion
+                ? BocSquashSwitch(value: toggleValue, onChanged: onToggle)
+                : Switch(value: toggleValue, onChanged: onToggle),
           )
         : onTap == null
         ? const SizedBox.shrink()

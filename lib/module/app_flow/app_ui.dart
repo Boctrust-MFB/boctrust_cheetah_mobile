@@ -60,6 +60,7 @@ part '../component/forms.dart';
 part '../component/kyc_widgets.dart';
 
 part '../component/list_tiles.dart';
+part '../component/squash_switch.dart';
 
 part '../component/money_widgets.dart';
 
