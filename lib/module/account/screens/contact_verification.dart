@@ -226,20 +226,33 @@ extension ContactVerification on ConsumerState {
                           inputFormatters: [NigerianPhoneInputFormatter()],
                         ),
                         const SizedBox(height: 12),
-                        BocSegmentedControl<PhoneVerificationChannel>(
-                          segments: const [
-                            (value: PhoneVerificationChannel.sms, label: 'SMS'),
-                            (
-                              value: PhoneVerificationChannel.whatsapp,
-                              label: 'WhatsApp',
-                            ),
-                          ],
-                          selected: channel,
-                          // The channel stays put while a code is sending.
-                          onChanged: (next) {
-                            if (state.isLoading) return;
-                            setSheetState(() => channel = next);
-                          },
+                        // While a code is sending the channel is locked:
+                        // dimmed like other disabled choices, with taps and
+                        // semantic actions blocked.
+                        IgnorePointer(
+                          ignoring: state.isLoading,
+                          child: Opacity(
+                            opacity: state.isLoading ? 0.62 : 1,
+                            child:
+                                BocSegmentedControl<PhoneVerificationChannel>(
+                                  segments: const [
+                                    (
+                                      value: PhoneVerificationChannel.sms,
+                                      label: 'SMS',
+                                    ),
+                                    (
+                                      value: PhoneVerificationChannel.whatsapp,
+                                      label: 'WhatsApp',
+                                    ),
+                                  ],
+                                  selected: channel,
+                                  // Keyboard activation skips IgnorePointer.
+                                  onChanged: (next) {
+                                    if (state.isLoading) return;
+                                    setSheetState(() => channel = next);
+                                  },
+                                ),
+                          ),
                         ),
                       ],
                       if (state.isError && emailError == null) ...[

@@ -204,15 +204,18 @@ class _TransactionLimitsScreenState
                   ref.watch(authSessionProvider)?.userId,
                   ref.watch(homeBalanceHiddenProvider),
                 ),
-                loading: limits is! AsyncData,
+                // Only with nothing loaded yet: a refresh, reload or failed
+                // refresh keeps the shown limits, card or open editor.
+                loading: limits.value == null,
                 skeleton: _limits(null),
                 loadingLabel: 'Loading your limits',
                 // Only the limits fade in; the other cards appear at once.
                 animateContent: limits.value?.data != null && !_editing,
-                child: switch (limits) {
-                  AsyncData(:final value) when value.data != null && _editing =>
-                    _editor(value.data!),
-                  AsyncData(:final value) when value.data != null => Column(
+                child: switch (limits.value) {
+                  final value? when value.data != null && _editing => _editor(
+                    value.data!,
+                  ),
+                  final value? when value.data != null => Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       _limits(value.data!),
@@ -223,7 +226,7 @@ class _TransactionLimitsScreenState
                   // Core's tier can lag the User Service's, so a customer
                   // the User Service already verified sees Core's own
                   // reason instead.
-                  AsyncData(:final value)
+                  final value?
                       when value.statusCode == 403 &&
                           ref.watch(userTierProvider).data?.currentTier == 0 =>
                     ApiStateCard(
@@ -235,7 +238,7 @@ class _TransactionLimitsScreenState
                       actionLabel: 'Verify now',
                       onAction: () => go(AppRoutes.tier1Bvn),
                     ),
-                  AsyncData(:final value) => ApiStateCard(
+                  final value? => ApiStateCard(
                     title: 'Limits unavailable',
                     message: value.message ?? "We couldn't load your limits.",
                     tone: ApiStateTone.error,
@@ -243,7 +246,7 @@ class _TransactionLimitsScreenState
                     onAction: () => ref.invalidate(transactionLimitsProvider),
                   ),
                   // Loading: the skeleton shows instead.
-                  _ => const SizedBox.shrink(),
+                  null => const SizedBox.shrink(),
                 },
               ),
             ],
