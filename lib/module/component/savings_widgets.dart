@@ -38,6 +38,38 @@ class GridViewInfo extends StatelessWidget {
   }
 }
 
+/// The Flex tile's insets, shared with [SavingsAccountSkeleton].
+const _flexTilePadding = EdgeInsets.all(BocSpace.md);
+
+/// The Flex tile's text roles. [SavingsAccountSkeleton] reserves one line of
+/// each at the current text scale.
+({TextStyle? title, TextStyle? label, TextStyle? balance, TextStyle? facts})
+_flexTileStyles(TextTheme text) => (
+  title: text.titleSmall,
+  label: text.bodySmall,
+  balance: text.displaySmall,
+  facts: text.labelMedium,
+);
+
+/// The Flex tile's rows and gaps, shared with [SavingsAccountSkeleton] so the
+/// Save hub's loading handoff keeps the card's shape.
+Widget _flexTileRows({
+  required Widget title,
+  required Widget label,
+  required Widget balance,
+  Widget? facts,
+}) => Column(
+  crossAxisAlignment: CrossAxisAlignment.start,
+  children: [
+    title,
+    const SizedBox(height: BocSpace.xs),
+    label,
+    const SizedBox(height: BocSpace.xxs),
+    balance,
+    if (facts != null) ...[const SizedBox(height: BocSpace.sm), facts],
+  ],
+);
+
 /// The Flex entry on the Save hub: gold card with the live balance.
 class FlexSavingsTile extends StatelessWidget {
   const FlexSavingsTile({
@@ -62,7 +94,8 @@ class FlexSavingsTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.bocColors;
-    final theme = Theme.of(context);
+    final styles = _flexTileStyles(Theme.of(context).textTheme);
+    final balanceStyle = styles.balance?.copyWith(color: BocColors.navy);
     final value = balance;
     return Material(
       color: colors.flexAccent,
@@ -71,70 +104,54 @@ class FlexSavingsTile extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.all(BocSpace.md),
+          padding: _flexTilePadding,
           child: Row(
             children: [
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        color: BocColors.navy,
-                      ),
-                    ),
-                    const SizedBox(height: BocSpace.xs),
-                    Text(
-                      'Available balance',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: BocColors.navy,
-                      ),
-                    ),
-                    const SizedBox(height: BocSpace.xxs),
-                    if (value == null)
-                      Semantics(
-                        label: '$title balance unavailable',
-                        excludeSemantics: true,
-                        child: Text(
-                          '—',
-                          style: theme.textTheme.displaySmall?.copyWith(
-                            color: BocColors.navy,
+                child: _flexTileRows(
+                  title: Text(
+                    title,
+                    style: styles.title?.copyWith(color: BocColors.navy),
+                  ),
+                  label: Text(
+                    'Available balance',
+                    style: styles.label?.copyWith(color: BocColors.navy),
+                  ),
+                  balance: value == null
+                      ? Semantics(
+                          label: '$title balance unavailable',
+                          excludeSemantics: true,
+                          child: Text('—', style: balanceStyle),
+                        )
+                      : FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: BocMoneyText(
+                            value,
+                            hidden: hidden,
+                            semanticsLabel: '$title balance',
+                            style: balanceStyle,
                           ),
                         ),
-                      )
-                    else
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerLeft,
-                        child: BocMoneyText(
-                          value,
-                          hidden: hidden,
-                          semanticsLabel: '$title balance',
-                          style: theme.textTheme.displaySmall?.copyWith(
-                            color: BocColors.navy,
-                          ),
-                        ),
-                      ),
-                    if (rate != null || frozen) ...[
-                      const SizedBox(height: BocSpace.sm),
-                      Wrap(
-                        spacing: BocSpace.sm,
-                        runSpacing: BocSpace.xxs,
-                        children: [
-                          // The tile is always light, so the label takes navy.
-                          if (frozen) const FrozenLabel(color: BocColors.navy),
-                          if (rate != null)
-                            Text(
-                              '$rate% p.a.',
-                              style: theme.textTheme.labelMedium?.copyWith(
-                                color: BocColors.navy,
+                  facts: rate != null || frozen
+                      ? Wrap(
+                          spacing: BocSpace.sm,
+                          runSpacing: BocSpace.xxs,
+                          children: [
+                            // The tile is always light, so the label takes
+                            // navy.
+                            if (frozen)
+                              const FrozenLabel(color: BocColors.navy),
+                            if (rate != null)
+                              Text(
+                                '$rate% p.a.',
+                                style: styles.facts?.copyWith(
+                                  color: BocColors.navy,
+                                ),
                               ),
-                            ),
-                        ],
-                      ),
-                    ],
-                  ],
+                          ],
+                        )
+                      : null,
                 ),
               ),
               const Icon(
@@ -481,33 +498,46 @@ class _ProductFactChip extends StatelessWidget {
   }
 }
 
-/// A savings account tile shape while balances load.
+/// A savings account tile shape while balances load: the Flex tile's insets,
+/// rows and gaps, one line of each text role at the current text scale.
 class SavingsAccountSkeleton extends StatelessWidget {
   const SavingsAccountSkeleton({super.key});
 
   @override
   Widget build(BuildContext context) {
     final colors = context.bocColors;
+    final styles = _flexTileStyles(Theme.of(context).textTheme);
+    final scaler = MediaQuery.textScalerOf(context);
+    // A bar as tall as the text, centred in the line box the text would take.
+    Widget line(TextStyle? style, double width) {
+      final size = scaler.scale(style?.fontSize ?? 14);
+      return SizedBox(
+        height: size * (style?.height ?? 1),
+        child: Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: AppShimmerBlock(width: width, height: size),
+        ),
+      );
+    }
+
     return Semantics(
       label: 'Loading your savings accounts',
       liveRegion: true,
       child: ExcludeSemantics(
-        child: Container(
-          padding: const EdgeInsets.all(BocSpace.md),
+        child: DecoratedBox(
           decoration: BoxDecoration(
             color: colors.surface,
             borderRadius: BorderRadius.circular(BocRadius.md),
             border: Border.all(color: colors.border),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: const [
-              AppShimmerBlock(width: 170, height: 18),
-              SizedBox(height: BocSpace.md),
-              AppShimmerBlock(width: 210, height: 30),
-              SizedBox(height: BocSpace.md),
-              AppShimmerBlock(width: 120, height: 12),
-            ],
+          child: Padding(
+            padding: _flexTilePadding,
+            child: _flexTileRows(
+              title: line(styles.title, 170),
+              label: line(styles.label, 96),
+              balance: line(styles.balance, 210),
+              facts: line(styles.facts, 72),
+            ),
           ),
         ),
       ),

@@ -233,16 +233,27 @@ extension SavingsScreens on FlowPageState {
     return products;
   }
 
+  /// Whether the Core balances are on their first load, with none to show.
+  bool _coreAccountsPending(NotifierState<CustomerBankAccountsData> accounts) =>
+      accounts.data == null &&
+      (accounts.isLoading || accounts.status == ServiceStatus.idle);
+
   /// Loading and failure notice for the Core balances. A failed refresh keeps
   /// the last good balances visible beside it.
   List<Widget> _coreAccountsStatus(
     NotifierState<CustomerBankAccountsData> accounts,
   ) => [
-    if (accounts.data == null &&
-        (accounts.isLoading || accounts.status == ServiceStatus.idle)) ...[
+    if (_coreAccountsPending(accounts)) ...[
       const SavingsAccountSkeleton(),
       const SizedBox(height: 12),
     ],
+    ..._coreAccountsFailure(accounts),
+  ];
+
+  /// The Core balances' failure notice, with a retry.
+  List<Widget> _coreAccountsFailure(
+    NotifierState<CustomerBankAccountsData> accounts,
+  ) => [
     if (accounts.isError || accounts.status == ServiceStatus.blocked) ...[
       ApiStateCard(
         title: accounts.data == null
@@ -475,6 +486,13 @@ extension SavingsScreens on FlowPageState {
               ),
     ];
     final theme = Theme.of(context);
+    // The "Your savings" heading, whose line the skeleton reserves at the
+    // current text scale.
+    final headingStyle = theme.textTheme.titleMedium;
+    final headingSize = MediaQuery.textScalerOf(
+      context,
+    ).scale(headingStyle?.fontSize ?? 16);
+    const headingGap = SizedBox(height: BocSpace.sm);
     return AppScaffold(
       title: 'Save',
       activeSection: AppSection.save,
@@ -499,55 +517,87 @@ extension SavingsScreens on FlowPageState {
           children: [
             // Core problems only matter while Core is the balance source.
             if (flex?.isCoreAccount ?? true)
-              ..._coreAccountsStatus(accountsState),
-            if (flex != null || otherAccounts.isNotEmpty) ...[
-              Semantics(
-                header: true,
-                child: Text('Your savings', style: theme.textTheme.titleMedium),
+              ..._coreAccountsFailure(accountsState),
+            BocSkeletonHandoff(
+              identity: (ref.watch(authSessionProvider)?.userId, hidden),
+              loading:
+                  (flex?.isCoreAccount ?? true) &&
+                  _coreAccountsPending(accountsState),
+              skeleton: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SizedBox(
+                    height: headingSize * (headingStyle?.height ?? 1),
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: AppShimmerBlock(width: 110, height: headingSize),
+                    ),
+                  ),
+                  headingGap,
+                  const SavingsAccountSkeleton(),
+                ],
               ),
-              const SizedBox(height: BocSpace.sm),
-            ],
-            if (flex != null)
-              FlexSavingsTile(
-                title:
-                    flex.productName ?? flexProduct?.name ?? 'Boc Flex Savings',
-                balance: formatApiAmount(
-                  flex.availableBalance,
-                  currency: 'NGN',
-                ),
-                hidden: hidden,
-                rate: flexRate == null ? null : _formatRate(flexRate),
-                frozen: flex.isFrozen,
-                onTap: () => go(AppRoutes.flexSave),
-              )
-            else if (accounts != null || homeState.data != null)
-              const ApiStateCard(
-                title: 'Flex account unavailable',
-                message: 'Your Flex account will appear here when available.',
-                tone: ApiStateTone.info,
+              loadingLabel: 'Loading your savings accounts',
+              // Only owned accounts fade in; the notice appears at once.
+              animateContent: flex != null || otherAccounts.isNotEmpty,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (flex != null || otherAccounts.isNotEmpty) ...[
+                    Semantics(
+                      header: true,
+                      child: Text('Your savings', style: headingStyle),
+                    ),
+                    headingGap,
+                  ],
+                  if (flex != null)
+                    FlexSavingsTile(
+                      title:
+                          flex.productName ??
+                          flexProduct?.name ??
+                          'Boc Flex Savings',
+                      balance: formatApiAmount(
+                        flex.availableBalance,
+                        currency: 'NGN',
+                      ),
+                      hidden: hidden,
+                      rate: flexRate == null ? null : _formatRate(flexRate),
+                      frozen: flex.isFrozen,
+                      onTap: () => go(AppRoutes.flexSave),
+                    )
+                  else if (accounts != null || homeState.data != null)
+                    const ApiStateCard(
+                      title: 'Flex account unavailable',
+                      message:
+                          'Your Flex account will appear here when available.',
+                      tone: ApiStateTone.info,
+                    ),
+                  if (flex?.frozenAccountNumber case final frozen?)
+                    FrozenAccountBanner.flex(
+                      frozen,
+                      onUnfreeze: (number) =>
+                          openUnfreezeFlow(context, ref, number),
+                    ),
+                  for (final account in otherAccounts) ...[
+                    const SizedBox(height: BocSpace.sm),
+                    _coreAccountTile(
+                      account,
+                      hidden: hidden,
+                      product: catalogue
+                          .where((p) => p.code == account.productCode)
+                          .firstOrNull,
+                    ),
+                    if (account.status == CoreAccountStatus.frozen)
+                      FrozenAccountBanner.savings(
+                        account.accountNumber,
+                        account.productName,
+                        onUnfreeze: (number) =>
+                            openUnfreezeFlow(context, ref, number),
+                      ),
+                  ],
+                ],
               ),
-            if (flex?.frozenAccountNumber case final frozen?)
-              FrozenAccountBanner.flex(
-                frozen,
-                onUnfreeze: (number) => openUnfreezeFlow(context, ref, number),
-              ),
-            for (final account in otherAccounts) ...[
-              const SizedBox(height: BocSpace.sm),
-              _coreAccountTile(
-                account,
-                hidden: hidden,
-                product: catalogue
-                    .where((p) => p.code == account.productCode)
-                    .firstOrNull,
-              ),
-              if (account.status == CoreAccountStatus.frozen)
-                FrozenAccountBanner.savings(
-                  account.accountNumber,
-                  account.productName,
-                  onUnfreeze: (number) =>
-                      openUnfreezeFlow(context, ref, number),
-                ),
-            ],
+            ),
             if (otherProducts.isNotEmpty) ...[
               const SizedBox(height: BocSpace.lg),
               Semantics(
