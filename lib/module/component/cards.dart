@@ -26,6 +26,11 @@ class SurfaceCard extends StatelessWidget {
     final highContrast = MediaQuery.highContrastOf(context);
     // One radius for the fill, edge, shadow and ink.
     final radius = BorderRadius.circular(BocRadius.md);
+    final shadows = bocSurfaceShadows(
+      elevation,
+      brightness: theme.brightness,
+      highContrast: highContrast,
+    );
     final card = Container(
       padding: padding,
       decoration: BoxDecoration(
@@ -36,14 +41,12 @@ class SurfaceCard extends StatelessWidget {
               ? bocDecorativeEdge(
                   brightness: theme.brightness,
                   highContrast: highContrast,
+                  border: theme.dividerColor,
                 )
               : theme.dividerColor,
         ),
-        boxShadow: bocSurfaceShadows(
-          elevation,
-          brightness: theme.brightness,
-          highContrast: highContrast,
-        ),
+        // Null rather than empty, so a flat card's decoration is unchanged.
+        boxShadow: shadows.isEmpty ? null : shadows,
       ),
       child: child,
     );

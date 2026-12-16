@@ -2,21 +2,18 @@ part of '../app_flow/app_ui.dart';
 
 /// A faint 1 px edge for an opaque surface that opts in: navy ink at .10 on
 /// light, white at .12 on dark, or [accent] at .20 on an explicitly tinted
-/// card. High contrast keeps the solid border role instead.
+/// card. High contrast keeps [border], the active theme's solid border role,
+/// instead.
 ///
 /// Decorative only: input, focus, selection, warning and error boundaries
 /// keep their solid semantic colours.
 Color bocDecorativeEdge({
   required Brightness brightness,
   required bool highContrast,
+  required Color border,
   Color? accent,
 }) {
-  if (highContrast) {
-    return switch (brightness) {
-      Brightness.light => BocSemanticColors.light.highContrast().border,
-      Brightness.dark => BocSemanticColors.dark.highContrast().border,
-    };
-  }
+  if (highContrast) return border;
   // Sets the alpha rather than scaling one already in the accent.
   if (accent != null) return accent.withValues(alpha: 0.20);
   return switch (brightness) {

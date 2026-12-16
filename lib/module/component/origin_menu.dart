@@ -227,6 +227,7 @@ class _BocOriginMenuButtonState<T> extends State<BocOriginMenuButton<T>>
                       color: bocDecorativeEdge(
                         brightness: theme.brightness,
                         highContrast: highContrast,
+                        border: colors.border,
                       ),
                     ),
                   ),

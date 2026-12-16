@@ -111,6 +111,7 @@ class _CheetahMaterialApp extends ConsumerWidget {
               preferenceMultiplier: accessibility.textSize.multiplier,
             ),
             boldText: media.boldText || accessibility.boldText,
+            highContrast: media.highContrast || accessibility.highContrast,
           ),
           // Keep debug sessions open during development. Profile and release
           // builds retain the normal inactivity warning and sign-out. A
