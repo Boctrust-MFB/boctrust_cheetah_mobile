@@ -210,8 +210,8 @@ extension SavingsPlanScreens on FlowPageState {
                       ),
                       if (group.rate != null) ...[
                         const SizedBox(height: BocSpace.xs),
-                        Text(
-                          '${group.rate}% p.a.',
+                        Text.rich(
+                          figureRunSpan('${group.rate}% p.a.'),
                           style: theme.textTheme.labelMedium?.copyWith(
                             color: _productAccent(type),
                           ),

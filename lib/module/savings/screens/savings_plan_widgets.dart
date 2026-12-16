@@ -249,9 +249,9 @@ class SavingsFactGroup extends StatelessWidget {
   }
 }
 
-final _dayCountValue = RegExp(r'^\d[\d,]* days?$');
+final _dayCountValue = RegExp(r'^\d[\d,]* days?$|^\d[\d.,]*% ');
 
-/// A fact's value, with amounts and day counts in the figure font. Dates stay
+/// A fact's value, with amounts, percentages and day counts in the figure font. Dates stay
 /// in the body font.
 TextSpan _factValueSpan(String value) => TextSpan(
   children: [
