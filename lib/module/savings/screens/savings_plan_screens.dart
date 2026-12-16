@@ -252,7 +252,10 @@ extension SavingsPlanScreens on FlowPageState {
                   ),
                   for (final plan in group.plans) ...[
                     const SizedBox(height: BocSpace.sm),
-                    _planTile(plan),
+                    KeyedSubtree(
+                      key: ValueKey(plan.id),
+                      child: _planTile(plan),
+                    ),
                   ],
                 ],
               ],

@@ -71,7 +71,13 @@ SavingsProgressPresentation savingsProgressPresentation(
     return const SavingsProgressPresentation();
   }
 
-  final points = _targetBasisPoints(plan.principal, plan.target);
+  // Only SmartSave plans have a savings target, and only while it is being
+  // saved towards; a Fixed Deposit always shows time, never money saved.
+  final points =
+      plan.type == SavingsProductType.smartSave &&
+          status != SavingsPlanStatus.matured
+      ? _targetBasisPoints(plan.principal, plan.target)
+      : null;
   final hasTarget = points != null;
   final reached = points == _fullBasisPoints;
   final percent = points == null ? null : points ~/ 100;
@@ -109,7 +115,8 @@ SavingsProgressPresentation savingsProgressPresentation(
       final left = _daysBetween(today, maturity);
       final startsLater = start != null && start.isAfter(today);
       if (left < 0) {
-        // Core still says active; the date alone completes nothing.
+        // Core still says active; the date alone completes nothing, so no
+        // client-derived full bar either.
         maturityLabel =
             'Maturity date reached${kSavingsProgressSeparator}Status awaiting '
             'update';
@@ -125,7 +132,7 @@ SavingsProgressPresentation savingsProgressPresentation(
             '$left ${left == 1 ? 'day' : 'days'} to maturity'
             '${kSavingsProgressSeparator}Matures $date';
       }
-      if (interval > 0 && !startsLater) {
+      if (interval > 0 && !startsLater && left >= 0) {
         elapsed = (_daysBetween(start!, today) / interval).clamp(0.0, 1.0);
       }
     default:

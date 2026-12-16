@@ -164,6 +164,7 @@ class HomeSavingsCard extends ConsumerWidget {
               for (final item in top.take(2)) ...[
                 const SizedBox(height: BocSpace.xs),
                 _PlanRow(
+                  key: ValueKey(item.plan.id),
                   plan: item.plan,
                   hidden: hidden,
                   onTap: () => onNavigate(
@@ -185,6 +186,7 @@ class _PlanRow extends StatelessWidget {
     required this.plan,
     required this.hidden,
     required this.onTap,
+    super.key,
   });
 
   final SavingsPlan plan;
@@ -209,11 +211,18 @@ class _PlanRow extends StatelessWidget {
           now: now,
           hidden: hidden,
         );
-        final summary = progress.semanticsLabel;
+        // The row has no status pill, so a plan not yet funded says so.
+        final awaiting = plan.status == SavingsPlanStatus.pendingFunding;
+        final summary = [
+          if (awaiting) SavingsPlanStatus.pendingFunding.label,
+          ?progress.semanticsLabel,
+        ];
         return Semantics(
           button: true,
           excludeSemantics: true,
-          label: summary == null ? plan.name : '${plan.name}, $summary',
+          label: summary.isEmpty
+              ? plan.name
+              : '${plan.name}, ${summary.join('. ')}',
           onTap: onTap,
           child: InkWell(
             borderRadius: BorderRadius.circular(BocRadius.sm),
@@ -245,6 +254,15 @@ class _PlanRow extends StatelessWidget {
                       ),
                     ],
                   ),
+                  if (awaiting) ...[
+                    const SizedBox(height: BocSpace.xxs),
+                    Text(
+                      SavingsPlanStatus.pendingFunding.label,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colors.textSecondary,
+                      ),
+                    ),
+                  ],
                   if (!progress.isEmpty) ...[
                     const SizedBox(height: BocSpace.xxs),
                     SavingsProgressIndicator(
