@@ -985,7 +985,8 @@ extension HomeScreenParts on FlowPageState {
           Align(
             alignment: Alignment.centerLeft,
             child: IconTheme.merge(
-              data: IconThemeData(color: Theme.of(context).colorScheme.primary),
+              // Matches the TextButton theme's foreground.
+              data: IconThemeData(color: context.bocColors.blueStrong),
               child: BocCopyFeedback(
                 onCopy: !canCopy
                     ? null

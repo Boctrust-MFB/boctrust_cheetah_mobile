@@ -83,8 +83,7 @@ class _SuccessPulsePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final t = progress.value;
     if (t <= 0 || t >= 1) return;
-    // 0→peak→0 over the pulse while the halo grows from the glyph's box.
-    final envelope = math.sin(math.pi * t);
+    // The halo grows from the glyph's box over the pulse.
     final grow = BocMotion.pulseSpread * BocMotion.curve.transform(t);
     final inset = math.min(BocMotion.pulseGlyphInset, size.shortestSide / 2);
     final rect = (Offset.zero & size).deflate(math.max(0, inset - grow));
@@ -93,15 +92,18 @@ class _SuccessPulsePainter extends CustomPainter {
       Radius.circular(rect.shortestSide / 2),
     );
     if (highContrast) {
+      // Solid for the whole pulse window: no fade, fill or glow.
       const stroke = 2.0;
       canvas.drawRRect(
         halo.deflate(stroke / 2),
         Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = stroke
-          ..color = color.withValues(alpha: envelope),
+          ..color = color,
       );
     } else {
+      // Translucent halo, 0→peak→0.
+      final envelope = math.sin(math.pi * t);
       canvas.drawRRect(
         halo,
         Paint()
