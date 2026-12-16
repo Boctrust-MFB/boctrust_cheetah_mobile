@@ -112,9 +112,10 @@ class _VerifyMethodScreenState extends ConsumerState<VerifyMethodScreen> {
                   onChanged: (channel) => setState(() => _channel = channel),
                 ),
               ],
-              AuthStateMessage(state, emailInline: !_byPhone),
-              if (wait > Duration.zero)
-                _CooldownNotice('Too many sign-up attempts.', wait),
+              // The server's rate-limit message shows only while its wait runs.
+              if (state.statusCode != 429 || wait > Duration.zero)
+                AuthStateMessage(state, emailInline: !_byPhone),
+              if (wait > Duration.zero) _CooldownNotice(wait),
             ],
           ),
           buttonLabel: 'Send code',
@@ -232,7 +233,8 @@ class _SignupOtpScreenState extends ConsumerState<SignupOtpScreen> {
                       : "Didn't get it? Resend code",
                 ),
               ),
-              AuthStateMessage(state, emailInline: emailError != null),
+              if (state.statusCode != 429 || wait > Duration.zero)
+                AuthStateMessage(state, emailInline: emailError != null),
             ],
           ),
           buttonLabel: 'Verify',
@@ -345,16 +347,15 @@ String _formatWait(Duration wait) {
 
 /// Tells the customer how long the server asked them to wait.
 class _CooldownNotice extends StatelessWidget {
-  const _CooldownNotice(this.reason, this.wait);
+  const _CooldownNotice(this.wait);
 
-  final String reason;
   final Duration wait;
 
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(top: 14),
     child: Text(
-      '$reason Try again in ${_formatWait(wait)}.',
+      'Try again in ${_formatWait(wait)}.',
       textAlign: TextAlign.center,
       style: Theme.of(context).textTheme.bodySmall,
     ),

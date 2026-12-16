@@ -381,16 +381,18 @@ class _CountdownBuilderState extends State<CountdownBuilder>
     return left.isNegative ? Duration.zero : left;
   }
 
+  // Ticks each second, and once more exactly at the deadline.
   void _sync() {
-    if (_remaining > Duration.zero) {
-      _timer ??= Timer.periodic(const Duration(seconds: 1), (_) {
-        if (!mounted) return;
-        setState(() {});
-        if (_remaining <= Duration.zero) _stop();
-      });
-    } else {
-      _stop();
-    }
+    _stop();
+    final left = _remaining;
+    if (left <= Duration.zero) return;
+    const tick = Duration(seconds: 1);
+    _timer = Timer(left < tick ? left : tick, () {
+      _timer = null;
+      if (!mounted) return;
+      setState(() {});
+      _sync();
+    });
   }
 
   void _stop() {
