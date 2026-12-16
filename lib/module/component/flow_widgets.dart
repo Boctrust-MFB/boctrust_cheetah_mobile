@@ -73,6 +73,7 @@ class _BocSegmentedControlState<T> extends State<BocSegmentedControl<T>>
   TextDirection? _lastDirection;
   int? _lastCount;
   bool _reduceMotion = false;
+  bool _stacked = false;
 
   int get _selectedIndex {
     final index = widget.segments.indexWhere(
@@ -93,7 +94,9 @@ class _BocSegmentedControlState<T> extends State<BocSegmentedControl<T>>
     super.didUpdateWidget(oldWidget);
     final target = _selectedIndex.toDouble();
     if (target == _position.value && !_position.isAnimating) return;
-    if (_reduceMotion || widget.segments.length != oldWidget.segments.length) {
+    if (_reduceMotion ||
+        _stacked ||
+        widget.segments.length != oldWidget.segments.length) {
       _snap();
     } else {
       _position.animateTo(
@@ -152,7 +155,10 @@ class _BocSegmentedControlState<T> extends State<BocSegmentedControl<T>>
               _lastWidth != width ||
               _lastDirection != direction ||
               _lastCount != count;
-          if (changed && _lastWidth != null && _position.isAnimating) {
+          _stacked = !inTrack;
+          if ((changed || _stacked) &&
+              _lastWidth != null &&
+              _position.isAnimating) {
             WidgetsBinding.instance.addPostFrameCallback((_) {
               if (mounted) _snap();
             });
@@ -187,7 +193,9 @@ class _BocSegmentedControlState<T> extends State<BocSegmentedControl<T>>
                         )
                       : null,
                   child: AnimatedDefaultTextStyle(
-                    duration: _reduceMotion ? Duration.zero : BocMotion.fast,
+                    duration: _reduceMotion || tint
+                        ? Duration.zero
+                        : BocMotion.fast,
                     curve: BocMotion.curve,
                     textAlign: TextAlign.center,
                     style: (text ?? const TextStyle()).copyWith(
