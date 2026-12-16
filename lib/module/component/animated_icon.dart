@@ -21,11 +21,15 @@ class BocAnimatedIcon extends StatefulWidget {
 
 class _BocAnimatedIconState extends State<BocAnimatedIcon>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _controller = AnimationController(
-    vsync: this,
-    duration: BocMotion.fast,
-  )..addStatusListener(_onStatus);
+  late final AnimationController _controller;
   Widget? _outgoing;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(vsync: this, duration: BocMotion.fast)
+      ..addStatusListener(_onStatus);
+  }
 
   void _onStatus(AnimationStatus status) {
     if (status == AnimationStatus.completed && _outgoing != null) {

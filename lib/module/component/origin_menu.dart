@@ -34,11 +34,7 @@ class _BocOriginMenuButtonState<T> extends State<BocOriginMenuButton<T>>
   final _menu = MenuController();
   final _triggerFocus = FocusNode(debugLabel: 'BocOriginMenuButton trigger');
   final _menuFocus = FocusScopeNode(debugLabel: 'BocOriginMenuButton menu');
-  late final AnimationController _motion = AnimationController(
-    vsync: this,
-    duration: BocMotion.fast,
-    reverseDuration: BocMotion.menuExit,
-  )..addStatusListener(_onMotionStatus);
+  late final AnimationController _motion;
 
   /// The anchor's hide callback, held while the exit runs.
   VoidCallback? _hide;
@@ -50,6 +46,16 @@ class _BocOriginMenuButtonState<T> extends State<BocOriginMenuButton<T>>
   LocalHistoryEntry? _backEntry;
 
   bool get _closing => _hide != null;
+
+  @override
+  void initState() {
+    super.initState();
+    _motion = AnimationController(
+      vsync: this,
+      duration: BocMotion.fast,
+      reverseDuration: BocMotion.menuExit,
+    )..addStatusListener(_onMotionStatus);
+  }
 
   @override
   void didChangeDependencies() {

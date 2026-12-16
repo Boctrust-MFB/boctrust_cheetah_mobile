@@ -30,16 +30,8 @@ class _BocSquashSwitchState extends State<BocSquashSwitch>
   /// Distance the thumb centre travels between off and on.
   static const _travel = 20.0;
 
-  late final AnimationController _position = AnimationController(
-    vsync: this,
-    duration: BocMotion.fast,
-    value: _target,
-  );
-  late final AnimationController _press = AnimationController(
-    vsync: this,
-    duration: BocMotion.press,
-    reverseDuration: BocMotion.settle,
-  );
+  late final AnimationController _position;
+  late final AnimationController _press;
   bool _held = false;
   bool _focused = false;
   bool _hovered = false;
@@ -47,6 +39,21 @@ class _BocSquashSwitchState extends State<BocSquashSwitch>
 
   double get _target => widget.value ? 1 : 0;
   bool get _enabled => widget.onChanged != null;
+
+  @override
+  void initState() {
+    super.initState();
+    _position = AnimationController(
+      vsync: this,
+      duration: BocMotion.fast,
+      value: _target,
+    );
+    _press = AnimationController(
+      vsync: this,
+      duration: BocMotion.press,
+      reverseDuration: BocMotion.settle,
+    );
+  }
 
   @override
   void didUpdateWidget(BocSquashSwitch oldWidget) {
