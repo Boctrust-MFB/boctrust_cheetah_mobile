@@ -27,6 +27,7 @@ import '../../home/screens/home_screen.dart';
 import '../../onboarding/provider/auth_session_provider.dart';
 import '../model/flex_interest_models.dart';
 import '../model/savings_plan_models.dart';
+import '../model/savings_plan_progress.dart';
 import '../provider/flex_interest_provider.dart';
 import '../provider/savings_plan_action_provider.dart';
 import '../model/savings_reminder.dart';
@@ -36,6 +37,7 @@ import '../service/savings_reminder_service.dart';
 
 import 'savings_plan_top_up_sheet.dart';
 import 'savings_plan_widgets.dart';
+import 'savings_progress_indicator.dart';
 import 'savings_plan_withdraw_sheet.dart';
 
 part 'savings_plan_screens.dart';

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../../app/app_router.dart';
 import '../../../app/boc_icons.dart';
@@ -11,37 +10,25 @@ import '../../../utils/utils.dart';
 import '../../app_flow/app_ui.dart';
 import '../../core_banking/model/core_money.dart';
 import '../../savings/model/savings_plan_models.dart';
+import '../../savings/model/savings_plan_progress.dart';
 import '../../savings/provider/flex_interest_provider.dart';
 import '../../savings/provider/savings_plan_provider.dart';
+import '../../savings/screens/savings_progress_indicator.dart';
 import '../provider/home_provider.dart';
 
 const _hiddenAmount = '₦ ••••••';
 
-/// One running plan with its amounts already read as kobo.
+/// One running plan with its principal already read as kobo, for the total
+/// and the ordering. Its progress comes from `savingsProgressPresentation`.
 class _RunningPlan {
-  _RunningPlan(this.plan)
-    : principalKobo = _kobo(plan.principal),
-      targetKobo = _kobo(plan.target);
+  _RunningPlan(this.plan) : principalKobo = _kobo(plan.principal);
 
   final SavingsPlan plan;
   final BigInt? principalKobo;
-  final BigInt? targetKobo;
 
   static BigInt? _kobo(String? amount) {
     final kobo = balanceToKobo(amount);
     return kobo == null ? null : BigInt.parse(kobo);
-  }
-
-  /// Principal over target as a fraction of 100%, when both are readable and
-  /// the target is above zero.
-  int? get percent {
-    final principal = principalKobo;
-    final target = targetKobo;
-    if (principal == null || target == null || target <= BigInt.zero) {
-      return null;
-    }
-    final value = principal * BigInt.from(100) ~/ target;
-    return value > BigInt.from(100) ? 100 : value.toInt();
   }
 }
 
@@ -177,7 +164,8 @@ class HomeSavingsCard extends ConsumerWidget {
               for (final item in top.take(2)) ...[
                 const SizedBox(height: BocSpace.xs),
                 _PlanRow(
-                  item: item,
+                  plan: item.plan,
+                  hidden: hidden,
                   onTap: () => onNavigate(
                     AppRoutes.savingsPlanDetail,
                     arguments: AppRouteArguments(entityId: item.plan.id),
@@ -193,93 +181,83 @@ class HomeSavingsCard extends ConsumerWidget {
 }
 
 class _PlanRow extends StatelessWidget {
-  const _PlanRow({required this.item, required this.onTap});
+  const _PlanRow({
+    required this.plan,
+    required this.hidden,
+    required this.onTap,
+  });
 
-  final _RunningPlan item;
+  final SavingsPlan plan;
+  final bool hidden;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = context.bocColors;
-    final plan = item.plan;
     final accent = switch (plan.type) {
       SavingsProductType.flex => colors.flexAccent,
       SavingsProductType.smartSave => colors.smartSaveAccent,
       SavingsProductType.fixed => colors.fixedAccent,
       SavingsProductType.padi => colors.padiAccent,
     };
-    final percent = item.percent;
-    final maturity = plan.maturityDate;
-    final detail = percent != null
-        ? '$percent% of target'
-        : maturity != null
-        ? 'Matures ${DateFormat('d MMM').format(maturity)}'
-        : null;
 
-    return Semantics(
-      button: true,
-      excludeSemantics: true,
-      label: detail == null ? plan.name : '${plan.name}, $detail',
-      onTap: onTap,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(BocRadius.sm),
-        onTap: onTap,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: BocSpace.xxl),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
+    return DayBoundaryBuilder(
+      builder: (context, now) {
+        final progress = savingsProgressPresentation(
+          plan,
+          now: now,
+          hidden: hidden,
+        );
+        final summary = progress.semanticsLabel;
+        return Semantics(
+          button: true,
+          excludeSemantics: true,
+          label: summary == null ? plan.name : '${plan.name}, $summary',
+          onTap: onTap,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(BocRadius.sm),
+            onTap: onTap,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: BocSpace.xxl),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Container(
-                    width: BocSpace.xs,
-                    height: BocSpace.xs,
-                    decoration: BoxDecoration(
-                      color: accent,
-                      shape: BoxShape.circle,
-                    ),
+                  Row(
+                    children: [
+                      Container(
+                        width: BocSpace.xs,
+                        height: BocSpace.xs,
+                        decoration: BoxDecoration(
+                          color: accent,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      const SizedBox(width: BocSpace.xs),
+                      Expanded(
+                        child: Text(
+                          plan.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodyMedium,
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: BocSpace.xs),
-                  Expanded(
-                    child: Text(
-                      plan.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodyMedium,
+                  if (!progress.isEmpty) ...[
+                    const SizedBox(height: BocSpace.xxs),
+                    SavingsProgressIndicator(
+                      presentation: progress,
+                      accent: accent,
                     ),
-                  ),
+                  ],
                 ],
               ),
-              const SizedBox(height: BocSpace.xxs),
-              if (percent != null)
-                Row(
-                  children: [
-                    Expanded(
-                      child: LinearProgressIndicator(
-                        value: percent / 100,
-                        minHeight: BocSpace.xs,
-                        backgroundColor: colors.surfaceMuted,
-                        valueColor: AlwaysStoppedAnimation(accent),
-                        borderRadius: BorderRadius.circular(BocRadius.pill),
-                      ),
-                    ),
-                    const SizedBox(width: BocSpace.xs),
-                    Text('$percent%', style: theme.textTheme.labelMedium),
-                  ],
-                )
-              else if (maturity != null)
-                Text(
-                  'Matures ${DateFormat('d MMM').format(maturity)}',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: colors.textSecondary,
-                  ),
-                ),
-            ],
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }
@@ -348,11 +326,15 @@ class _SavingsSkeleton extends StatelessWidget {
             SizedBox(height: BocSpace.md),
             AppShimmerBlock(width: 110, height: 14),
             SizedBox(height: BocSpace.xs),
-            AppShimmerBlock(height: BocSpace.xs),
+            AppShimmerBlock(height: kSavingsProgressTrackHeight),
+            SizedBox(height: BocSpace.xxs),
+            AppShimmerBlock(width: 160, height: 12),
             SizedBox(height: BocSpace.md),
             AppShimmerBlock(width: 110, height: 14),
             SizedBox(height: BocSpace.xs),
-            AppShimmerBlock(height: BocSpace.xs),
+            AppShimmerBlock(height: kSavingsProgressTrackHeight),
+            SizedBox(height: BocSpace.xxs),
+            AppShimmerBlock(width: 160, height: 12),
           ],
         ),
       ),

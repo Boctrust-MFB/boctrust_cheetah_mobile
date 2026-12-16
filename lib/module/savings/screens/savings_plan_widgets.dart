@@ -3,21 +3,15 @@ import 'package:iconsax_plus/iconsax_plus.dart';
 
 import '../../../app/theme.dart';
 import '../../app_flow/app_ui.dart';
-
-typedef SavingsPlanProgress = ({double fraction, bool reached});
-
-/// How far a plan's principal is toward its target, for display only. Null
-/// unless both are Core decimal strings and the target is above zero.
-SavingsPlanProgress? savingsPlanProgress({String? principal, String? target}) {
-  final saved = double.tryParse(principal ?? '');
-  final goal = double.tryParse(target ?? '');
-  if (saved == null || goal == null || goal <= 0) return null;
-  return (fraction: (saved / goal).clamp(0.0, 1.0), reached: saved >= goal);
-}
+import '../model/savings_plan_models.dart';
+import '../model/savings_plan_progress.dart';
+import 'savings_progress_indicator.dart';
 
 /// The plan's headline: status, balance, rate and progress on its product tint.
 class SavingsPlanHero extends StatelessWidget {
   const SavingsPlanHero({
+    required this.plan,
+    required this.hidden,
     required this.status,
     required this.amount,
     required this.accent,
@@ -25,11 +19,15 @@ class SavingsPlanHero extends StatelessWidget {
     required this.icon,
     required this.onDeposit,
     this.rate,
-    this.progressLabel,
-    this.progress,
+    this.targetAmounts,
     super.key,
   });
 
+  /// Read for its target progress and maturity countdown.
+  final SavingsPlan plan;
+
+  /// Balances are hidden: no financial bar, percentage or amounts.
+  final bool hidden;
   final String status;
   final String amount;
   final Color accent;
@@ -37,14 +35,14 @@ class SavingsPlanHero extends StatelessWidget {
   final IconData icon;
   final VoidCallback onDeposit;
   final String? rate;
-  final String? progressLabel;
-  final SavingsPlanProgress? progress;
+
+  /// Saved of target, shown above the target bar while it is visible.
+  final String? targetAmounts;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.bocColors;
     final theme = Theme.of(context);
-    final progress = this.progress;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(BocSpace.lg),
@@ -100,29 +98,33 @@ class SavingsPlanHero extends StatelessWidget {
               ),
             ),
           ],
-          if (progress != null) ...[
-            const SizedBox(height: BocSpace.md),
-            MergeSemantics(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(BocRadius.pill),
-                    child: LinearProgressIndicator(
-                      value: progress.fraction,
-                      minHeight: BocSpace.xs,
-                      color: accent,
-                      backgroundColor: colors.surface,
+          DayBoundaryBuilder(
+            builder: (context, now) {
+              final progress = savingsProgressPresentation(
+                plan,
+                now: now,
+                hidden: hidden,
+              );
+              if (progress.isEmpty) return const SizedBox.shrink();
+              final amounts = targetAmounts;
+              return Padding(
+                padding: const EdgeInsets.only(top: BocSpace.md),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (amounts != null && progress.targetFraction != null) ...[
+                      MoneyAwareText(amounts, style: theme.textTheme.bodySmall),
+                      const SizedBox(height: BocSpace.xs),
+                    ],
+                    SavingsProgressIndicator(
+                      presentation: progress,
+                      accent: accent,
                     ),
-                  ),
-                  if (progressLabel != null) ...[
-                    const SizedBox(height: BocSpace.xs),
-                    Text(progressLabel!, style: theme.textTheme.bodySmall),
                   ],
-                ],
-              ),
-            ),
-          ],
+                ),
+              );
+            },
+          ),
           const SizedBox(height: BocSpace.lg),
           SizedBox(
             width: double.infinity,

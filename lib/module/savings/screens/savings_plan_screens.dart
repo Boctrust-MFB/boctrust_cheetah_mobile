@@ -286,7 +286,11 @@ extension SavingsPlanScreens on FlowPageState {
   Widget _planTile(SavingsPlan plan) {
     final theme = Theme.of(context);
     final colors = context.bocColors;
-    final maturity = plan.maturityDate;
+    final hidden = ref.watch(homeBalanceHiddenProvider);
+    final target = plan.target == null
+        ? null
+        : 'Target ${_planMoney(plan.target)}';
+    final accent = _productAccent(plan.type);
     return SurfaceCard(
       onTap: () => go(
         AppRoutes.savingsPlanDetail,
@@ -326,27 +330,34 @@ extension SavingsPlanScreens on FlowPageState {
             _planMoney(plan.principal),
             style: theme.textTheme.titleLarge?.figures,
           ),
-          if (maturity != null || plan.target != null) ...[
-            const SizedBox(height: BocSpace.sm),
-            Divider(height: 1, color: colors.border),
-            const SizedBox(height: BocSpace.xs),
-            Wrap(
-              spacing: BocSpace.sm,
-              runSpacing: BocSpace.xxs,
-              children: [
-                if (plan.target case final target?)
-                  MoneyAwareText(
-                    'Target ${_planMoney(target)}',
-                    style: theme.textTheme.bodySmall,
+          DayBoundaryBuilder(
+            builder: (context, now) {
+              final progress = savingsProgressPresentation(
+                plan,
+                now: now,
+                hidden: hidden,
+              );
+              if (target == null && progress.isEmpty) {
+                return const SizedBox.shrink();
+              }
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const SizedBox(height: BocSpace.sm),
+                  Divider(height: 1, color: colors.border),
+                  const SizedBox(height: BocSpace.xs),
+                  if (target != null)
+                    MoneyAwareText(target, style: theme.textTheme.bodySmall),
+                  if (target != null && !progress.isEmpty)
+                    const SizedBox(height: BocSpace.xs),
+                  SavingsProgressIndicator(
+                    presentation: progress,
+                    accent: accent,
                   ),
-                if (maturity != null)
-                  Text(
-                    'Matures ${DateFormat('d MMM yyyy').format(maturity)}',
-                    style: theme.textTheme.bodySmall,
-                  ),
-              ],
-            ),
-          ],
+                ],
+              );
+            },
+          ),
         ],
       ),
     );
@@ -402,13 +413,6 @@ extension SavingsPlanScreens on FlowPageState {
     final theme = Theme.of(context);
     final rate = plan.rate;
     final hidden = ref.watch(homeBalanceHiddenProvider);
-    final progress =
-        plan.type == SavingsProductType.smartSave &&
-            !hidden &&
-            (plan.status == SavingsPlanStatus.active ||
-                plan.status == SavingsPlanStatus.pendingFunding)
-        ? savingsPlanProgress(principal: plan.principal, target: plan.target)
-        : null;
     String date(DateTime value) => DateFormat('d MMM yyyy').format(value);
     final productGroup = ref
         .watch(savingsPlansProvider(plan.type))
@@ -490,6 +494,8 @@ extension SavingsPlanScreens on FlowPageState {
                     const SizedBox(height: BocSpace.sm),
                   ],
                   SavingsPlanHero(
+                    plan: plan,
+                    hidden: hidden,
                     status: plan.status.label,
                     amount: _planMoney(plan.principal),
                     accent: _productAccent(plan.type),
@@ -499,11 +505,8 @@ extension SavingsPlanScreens on FlowPageState {
                         : IconsaxPlusLinear.flag,
                     onDeposit: () => _topUpPlan(plan),
                     rate: rate == null ? null : '$rate% per annum',
-                    progress: progress,
-                    progressLabel: progress == null
+                    targetAmounts: hidden
                         ? null
-                        : progress.reached
-                        ? 'Target reached'
                         : '${_planMoney(plan.principal)} of '
                               '${_planMoney(plan.target)} target',
                   ),
