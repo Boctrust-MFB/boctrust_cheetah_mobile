@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'dart:async';
+import 'dart:ui' as ui;
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
@@ -53,6 +54,7 @@ part '../component/buttons.dart';
 
 part '../component/cards.dart';
 
+part '../component/animated_icon.dart';
 part '../component/forms.dart';
 
 part '../component/kyc_widgets.dart';

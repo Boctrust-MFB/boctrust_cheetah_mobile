@@ -172,8 +172,11 @@ class _AppPasswordFieldState extends State<AppPasswordField> {
         onPressed: widget.enabled
             ? () => setState(() => _hidden = !_hidden)
             : null,
-        icon: Icon(
-          _hidden ? IconsaxPlusLinear.eye : IconsaxPlusLinear.eye_slash,
+        icon: BocAnimatedIcon(
+          state: _hidden,
+          child: Icon(
+            _hidden ? IconsaxPlusLinear.eye : IconsaxPlusLinear.eye_slash,
+          ),
         ),
       ),
     );

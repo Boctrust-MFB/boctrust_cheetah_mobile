@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/animation.dart';
 
 /// 4-pt spacing scale. Screens use these instead of raw paddings.
@@ -34,6 +36,10 @@ abstract final class BocRadius {
   /// Bottom-sheet top corners.
   static const lg = 24.0;
   static const pill = 999.0;
+
+  /// Radius of a child inset [inset] from a parent with [outerRadius].
+  static double inset(double outerRadius, double inset) =>
+      math.max(0, outerRadius - inset);
 }
 
 abstract final class BocMotion {
@@ -43,4 +49,20 @@ abstract final class BocMotion {
   /// Pages and sheets.
   static const normal = Duration(milliseconds: 250);
   static const curve = Curves.easeOutCubic;
+
+  /// Menu exit.
+  static const menuExit = Duration(milliseconds: 100);
+
+  /// Press-down feedback.
+  static const press = Duration(milliseconds: 80);
+
+  /// Settle after release.
+  static const settle = Duration(milliseconds: 100);
+
+  /// Blur sigma for changing icon glyphs.
+  static const iconBlurSigma = 2.0;
+  static const menuStartScale = .97;
+  static const menuExitScale = .99;
+  static const switchPressScaleX = 1.10;
+  static const switchPressScaleY = .92;
 }
