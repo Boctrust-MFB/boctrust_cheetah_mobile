@@ -58,15 +58,15 @@ class _CoreAccountHistoryListState
           ),
         ),
         const SizedBox(height: BocSpace.sm),
-        BocChoiceChips<CoreHistoryRange>(
-          options: const [
+        BocSegmentedControl<CoreHistoryRange>(
+          segments: const [
             (value: CoreHistoryRange.last7Days, label: '7 days'),
             (value: CoreHistoryRange.last30Days, label: '30 days'),
             (value: CoreHistoryRange.last60Days, label: '60 days'),
           ],
-          selected: {_range},
+          selected: _range,
           onChanged: (next) {
-            setState(() => _range = next.first);
+            setState(() => _range = next);
             widget.onRangeChanged?.call(_range);
           },
         ),
