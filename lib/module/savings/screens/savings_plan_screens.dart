@@ -1,5 +1,10 @@
 part of 'savings_screens.dart';
 
+/// Plan detail gaps, shared by its loading skeletons and content.
+const _planHeroGap = BocSpace.md;
+const _planActivityGap = BocSpace.lg;
+const _planActivityHeadingGap = BocSpace.xs;
+
 /// Plan lists, detail and management. Everything shown comes from Core;
 /// with no server plan the screen explains the gap. Deposit, edit
 /// and withdraw are each gated by their own capability.
@@ -372,74 +377,71 @@ extension SavingsPlanScreens on FlowPageState {
         ? null
         : ref.watch(savingsPlanDetailProvider(planId));
     final detail = state?.value?.data;
-    if (detail == null) {
-      return AppScaffold(
-        title: 'Savings plan',
-        activeSection: AppSection.save,
-        onBack: back,
-        onSectionSelected: goSection,
-        body: ListView(
-          padding: const EdgeInsets.all(BocSpace.gutter).clearOfNav(context),
-          children: [
-            switch (state) {
-              AsyncData(:final value) when value.statusCode == 404 =>
-                ApiStateCard(
-                  title: 'Plan unavailable',
-                  message: 'This plan is no longer available.',
-                  tone: ApiStateTone.info,
-                  actionLabel: 'Back to plans',
-                  onAction: () {
-                    ref.invalidate(savingsPlansProvider);
-                    back();
-                  },
-                ),
-              AsyncData(:final value) => ApiStateCard(
-                title: 'Plan unavailable',
-                message: value.message ?? "We couldn't load this plan.",
-                tone: ApiStateTone.error,
-                actionLabel: 'Retry',
-                onAction: () =>
-                    ref.invalidate(savingsPlanDetailProvider(planId!)),
-              ),
-              null => const ApiStateCard(
-                title: 'Plan unavailable',
-                message: 'This plan is no longer available.',
-                tone: ApiStateTone.info,
-              ),
-              _ => const ApiLoadingSection(label: 'Loading your plan'),
-            },
-          ],
-        ),
-      );
-    }
-    final plan = detail.plan;
     final theme = Theme.of(context);
-    final rate = plan.rate;
     final hidden = ref.watch(homeBalanceHiddenProvider);
-    String date(DateTime value) => DateFormat('d MMM yyyy').format(value);
-    final productGroup = ref
-        .watch(savingsPlansProvider(plan.type))
-        .value
-        ?.data
-        ?.where((group) => group.type == plan.type)
-        .firstOrNull;
-    final accountNumber = detail.accountNumber ?? productGroup?.accountNumber;
-    final frozenAccount = _frozenAccountNumber(accountNumber);
-    // Core only deletes a plan with no money in it, so the action is offered
-    // only once the principal reads as exactly zero.
-    final canDelete =
-        balanceToKobo(plan.principal) == '0' &&
-        ref
-            .read(
-              featureAvailabilityProvider(FeatureCapability.savingsPlanDelete),
-            )
-            .isAvailable;
-    return AppScaffold(
-      title: plan.name,
-      activeSection: AppSection.save,
-      onBack: back,
-      onSectionSelected: goSection,
-      actions: [
+    // The plan and its activity each hand off from their own skeleton. A new
+    // session, plan or privacy state never fades between them.
+    final identity = (ref.watch(authSessionProvider)?.userId, planId, hidden);
+    final loading = detail == null && state != null && state is! AsyncData;
+    final List<Widget> actions;
+    final Widget summary;
+    final Widget activity;
+    final Future<void> Function()? refresh;
+    if (detail == null) {
+      refresh = null;
+      actions = const [];
+      activity = const SizedBox.shrink();
+      summary = switch (state) {
+        AsyncData(:final value) when value.statusCode == 404 => ApiStateCard(
+          title: 'Plan unavailable',
+          message: 'This plan is no longer available.',
+          tone: ApiStateTone.info,
+          actionLabel: 'Back to plans',
+          onAction: () {
+            ref.invalidate(savingsPlansProvider);
+            back();
+          },
+        ),
+        AsyncData(:final value) => ApiStateCard(
+          title: 'Plan unavailable',
+          message: value.message ?? "We couldn't load this plan.",
+          tone: ApiStateTone.error,
+          actionLabel: 'Retry',
+          onAction: () => ref.invalidate(savingsPlanDetailProvider(planId!)),
+        ),
+        null => const ApiStateCard(
+          title: 'Plan unavailable',
+          message: 'This plan is no longer available.',
+          tone: ApiStateTone.info,
+        ),
+        // Loading: the skeleton shows instead.
+        _ => const SizedBox.shrink(),
+      };
+    } else {
+      final plan = detail.plan;
+      final rate = plan.rate;
+      String date(DateTime value) => DateFormat('d MMM yyyy').format(value);
+      final productGroup = ref
+          .watch(savingsPlansProvider(plan.type))
+          .value
+          ?.data
+          ?.where((group) => group.type == plan.type)
+          .firstOrNull;
+      final accountNumber = detail.accountNumber ?? productGroup?.accountNumber;
+      final frozenAccount = _frozenAccountNumber(accountNumber);
+      // Core only deletes a plan with no money in it, so the action is offered
+      // only once the principal reads as exactly zero.
+      final canDelete =
+          balanceToKobo(plan.principal) == '0' &&
+          ref
+              .read(
+                featureAvailabilityProvider(
+                  FeatureCapability.savingsPlanDelete,
+                ),
+              )
+              .isAvailable;
+      refresh = () => ref.refresh(savingsPlanDetailProvider(plan.id).future);
+      actions = [
         BocOriginMenuButton<String>(
           tooltip: 'More options',
           onSelected: (action) => switch (action) {
@@ -474,148 +476,188 @@ extension SavingsPlanScreens on FlowPageState {
               (value: 'delete', label: 'Delete plan', destructive: true),
           ],
         ),
-      ],
+      ];
+      summary = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (frozenAccount != null) ...[
+            FrozenAccountBanner.savings(
+              frozenAccount,
+              productGroup?.productName ?? plan.type.displayName,
+              onUnfreeze: (number) => openUnfreezeFlow(context, ref, number),
+            ),
+            const SizedBox(height: BocSpace.sm),
+          ],
+          SavingsPlanHero(
+            plan: plan,
+            hidden: hidden,
+            status: plan.status.label,
+            amount: _planMoney(plan.principal),
+            accent: _productAccent(plan.type),
+            container: _productContainer(plan.type),
+            icon: plan.type == SavingsProductType.fixed
+                ? IconsaxPlusLinear.lock
+                : IconsaxPlusLinear.flag,
+            onDeposit: () => _topUpPlan(plan),
+            rate: rate == null ? null : '$rate% per annum',
+            targetAmounts: hidden
+                ? null
+                : '${_planMoney(plan.principal)} of '
+                      '${_planMoney(plan.target)} target',
+          ),
+          const SizedBox(height: _planHeroGap),
+          SavingsFactGroup(
+            title: 'Your plan',
+            rows: [
+              if (plan.target case final target?)
+                (label: 'Target', value: _planMoney(target)),
+              if (plan.type == SavingsProductType.smartSave)
+                (
+                  label: 'Auto-save',
+                  value: switch ((plan.recurringAmount, plan.saveFrequency)) {
+                    (final amount?, final frequency?) =>
+                      '${_planMoney(amount)} '
+                          '${frequency.label.toLowerCase()}',
+                    _ => 'Manual deposits',
+                  },
+                ),
+              if (plan.startDate case final start?)
+                (label: 'Started', value: date(start)),
+              if (plan.maturityDate case final maturity?)
+                (label: 'Matures', value: date(maturity)),
+              if (plan.tenorDays case final days?)
+                (label: 'Tenor', value: '$days days'),
+            ],
+          ),
+          if (plan.status == SavingsPlanStatus.active &&
+              plan.type == SavingsProductType.smartSave &&
+              plan.recurringAmount != null &&
+              plan.saveFrequency != null) ...[
+            const SizedBox(height: BocSpace.sm),
+            _contributionReminderRow(plan),
+          ],
+          if (plan.accruedInterest != null ||
+              plan.interestEarned != null ||
+              plan.projectedInterest != null) ...[
+            const SizedBox(height: BocSpace.md),
+            SavingsFactGroup(
+              title: 'Interest & returns',
+              rows: [
+                if (plan.accruedInterest case final accrued?)
+                  (label: 'Interest so far', value: _planMoney(accrued)),
+                if (plan.interestEarned case final interest?)
+                  (label: 'Interest earned', value: _planMoney(interest)),
+                if (plan.projectedInterest case final projected?)
+                  (
+                    label: 'Projected at maturity',
+                    value: _planMoney(projected),
+                  ),
+              ],
+            ),
+          ],
+        ],
+      );
+      activity = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SizedBox(height: _planActivityGap),
+          Semantics(
+            header: true,
+            child: Text('Activity', style: theme.textTheme.titleMedium),
+          ),
+          const SizedBox(height: _planActivityHeadingGap),
+          if (detail.events.isEmpty)
+            SurfaceCard(
+              child: Text(
+                'Deposits, interest and withdrawals will appear here.',
+                style: theme.textTheme.bodyMedium,
+              ),
+            )
+          else
+            SavingsActivityCard(
+              rows: [
+                for (final event in detail.events)
+                  SavingsActivityRow(
+                    icon: _eventIcon(event.type),
+                    label: event.type.label,
+                    accent: _eventAccent(event.type, plan.type),
+                    container: _eventContainer(event.type, plan.type),
+                    date: event.createdAt == null
+                        ? null
+                        : DateFormat(
+                            'd MMM yyyy · h:mm a',
+                          ).format(event.createdAt!.toLocal()),
+                    amount: _eventAmount(event, hidden: hidden),
+                    onTap: () => _showPlanEvent(plan, event),
+                  ),
+              ],
+            ),
+        ],
+      );
+    }
+    return AppScaffold(
+      title: detail?.plan.name ?? 'Savings plan',
+      activeSection: AppSection.save,
+      onBack: back,
+      onSectionSelected: goSection,
+      actions: actions,
       body: Column(
         children: [
           Expanded(
             child: RefreshIndicator(
-              onRefresh: () =>
-                  ref.refresh(savingsPlanDetailProvider(plan.id).future),
+              // Pull to refresh only once a plan is showing.
+              notificationPredicate: (notification) =>
+                  refresh != null &&
+                  defaultScrollNotificationPredicate(notification),
+              onRefresh: () => refresh?.call() ?? Future<void>.value(),
               child: ListView(
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.all(
                   BocSpace.gutter,
                 ).clearOfNav(context),
                 children: [
-                  if (frozenAccount != null) ...[
-                    FrozenAccountBanner.savings(
-                      frozenAccount,
-                      productGroup?.productName ?? plan.type.displayName,
-                      onUnfreeze: (number) =>
-                          openUnfreezeFlow(context, ref, number),
-                    ),
-                    const SizedBox(height: BocSpace.sm),
-                  ],
-                  SavingsPlanHero(
-                    plan: plan,
-                    hidden: hidden,
-                    status: plan.status.label,
-                    amount: _planMoney(plan.principal),
-                    accent: _productAccent(plan.type),
-                    container: _productContainer(plan.type),
-                    icon: plan.type == SavingsProductType.fixed
-                        ? IconsaxPlusLinear.lock
-                        : IconsaxPlusLinear.flag,
-                    onDeposit: () => _topUpPlan(plan),
-                    rate: rate == null ? null : '$rate% per annum',
-                    targetAmounts: hidden
-                        ? null
-                        : '${_planMoney(plan.principal)} of '
-                              '${_planMoney(plan.target)} target',
-                  ),
-                  const SizedBox(height: BocSpace.md),
-                  SavingsFactGroup(
-                    title: 'Your plan',
-                    rows: [
-                      if (plan.target case final target?)
-                        (label: 'Target', value: _planMoney(target)),
-                      if (plan.type == SavingsProductType.smartSave)
-                        (
-                          label: 'Auto-save',
-                          value: switch ((
-                            plan.recurringAmount,
-                            plan.saveFrequency,
-                          )) {
-                            (final amount?, final frequency?) =>
-                              '${_planMoney(amount)} '
-                                  '${frequency.label.toLowerCase()}',
-                            _ => 'Manual deposits',
-                          },
-                        ),
-                      if (plan.startDate case final start?)
-                        (label: 'Started', value: date(start)),
-                      if (plan.maturityDate case final maturity?)
-                        (label: 'Matures', value: date(maturity)),
-                      if (plan.tenorDays case final days?)
-                        (label: 'Tenor', value: '$days days'),
-                    ],
-                  ),
-                  if (plan.status == SavingsPlanStatus.active &&
-                      plan.type == SavingsProductType.smartSave &&
-                      plan.recurringAmount != null &&
-                      plan.saveFrequency != null) ...[
-                    const SizedBox(height: BocSpace.sm),
-                    _contributionReminderRow(plan),
-                  ],
-                  if (plan.accruedInterest != null ||
-                      plan.interestEarned != null ||
-                      plan.projectedInterest != null) ...[
-                    const SizedBox(height: BocSpace.md),
-                    SavingsFactGroup(
-                      title: 'Interest & returns',
-                      rows: [
-                        if (plan.accruedInterest case final accrued?)
-                          (
-                            label: 'Interest so far',
-                            value: _planMoney(accrued),
-                          ),
-                        if (plan.interestEarned case final interest?)
-                          (
-                            label: 'Interest earned',
-                            value: _planMoney(interest),
-                          ),
-                        if (plan.projectedInterest case final projected?)
-                          (
-                            label: 'Projected at maturity',
-                            value: _planMoney(projected),
-                          ),
+                  BocSkeletonHandoff(
+                    identity: identity,
+                    loading: loading,
+                    skeleton: const Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        SavingsPlanHeroSkeleton(),
+                        SizedBox(height: _planHeroGap),
+                        SavingsFactGroupSkeleton(),
                       ],
                     ),
-                  ],
-                  const SizedBox(height: BocSpace.lg),
-                  Semantics(
-                    header: true,
-                    child: Text('Activity', style: theme.textTheme.titleMedium),
+                    loadingLabel: 'Loading your plan',
+                    // The unavailable and error cards appear at once.
+                    animateContent: detail != null,
+                    child: summary,
                   ),
-                  const SizedBox(height: BocSpace.xs),
-                  if (detail.events.isEmpty)
-                    SurfaceCard(
-                      child: Text(
-                        'Deposits, interest and withdrawals will appear here.',
-                        style: theme.textTheme.bodyMedium,
-                      ),
-                    )
-                  else
-                    SurfaceCard(
-                      padding: EdgeInsets.zero,
-                      child: Column(
-                        children: [
-                          for (final (index, event)
-                              in detail.events.indexed) ...[
-                            if (index > 0)
-                              Divider(
-                                height: 1,
-                                indent: BocSpace.md,
-                                endIndent: BocSpace.md,
-                                color: context.bocColors.border,
-                              ),
-                            SavingsActivityRow(
-                              icon: _eventIcon(event.type),
-                              label: event.type.label,
-                              accent: _eventAccent(event.type, plan.type),
-                              container: _eventContainer(event.type, plan.type),
-                              date: event.createdAt == null
-                                  ? null
-                                  : DateFormat(
-                                      'd MMM yyyy · h:mm a',
-                                    ).format(event.createdAt!.toLocal()),
-                              amount: _eventAmount(event, hidden: hidden),
-                              onTap: () => _showPlanEvent(plan, event),
-                            ),
+                  BocSkeletonHandoff(
+                    identity: identity,
+                    loading: loading,
+                    skeleton: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const SizedBox(height: _planActivityGap),
+                        AppShimmerLine(
+                          style: theme.textTheme.titleMedium,
+                          width: 72,
+                        ),
+                        const SizedBox(height: _planActivityHeadingGap),
+                        const SavingsActivityCard(
+                          rows: [
+                            SavingsActivityRowSkeleton(),
+                            SavingsActivityRowSkeleton(),
+                            SavingsActivityRowSkeleton(),
                           ],
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
+                    loadingLabel: 'Loading plan activity',
+                    // Only events fade in; the empty note appears at once.
+                    animateContent: detail?.events.isNotEmpty ?? false,
+                    child: activity,
+                  ),
                 ],
               ),
             ),

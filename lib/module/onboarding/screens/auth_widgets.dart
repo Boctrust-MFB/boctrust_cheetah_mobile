@@ -451,24 +451,13 @@ class PhoneChannelSelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
-          child: ChoiceChip(
-            label: const Text('SMS'),
-            selected: value == PhoneVerificationChannel.sms,
-            onSelected: (_) => onChanged(PhoneVerificationChannel.sms),
-          ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: ChoiceChip(
-            label: const Text('WhatsApp'),
-            selected: value == PhoneVerificationChannel.whatsapp,
-            onSelected: (_) => onChanged(PhoneVerificationChannel.whatsapp),
-          ),
-        ),
+    return BocSegmentedControl<PhoneVerificationChannel>(
+      segments: const [
+        (value: PhoneVerificationChannel.sms, label: 'SMS'),
+        (value: PhoneVerificationChannel.whatsapp, label: 'WhatsApp'),
       ],
+      selected: value,
+      onChanged: onChanged,
     );
   }
 }

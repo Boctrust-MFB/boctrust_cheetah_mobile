@@ -7,6 +7,7 @@ import '../../../app/theme.dart';
 import '../../../utils/utils.dart';
 import '../../app_flow/app_ui.dart';
 import '../../home/provider/home_provider.dart';
+import '../../onboarding/provider/auth_session_provider.dart';
 import '../model/core_account_transactions.dart';
 import '../provider/core_account_activity_providers.dart';
 import 'core_transaction_detail_sheet.dart';
@@ -71,48 +72,52 @@ class _CoreAccountHistoryListState
           },
         ),
         const SizedBox(height: BocSpace.md),
-        if (history == null && state.isError)
-          ApiStateCard(
-            title: 'Transactions unavailable',
-            message: state.message ?? "We couldn't load your transactions.",
-            tone: ApiStateTone.error,
-            actionLabel: 'Retry',
-            onAction: () => ref.invalidate(coreAccountHistoryProvider(key)),
-          )
-        else if (history == null)
-          const ApiLoadingSection(label: 'Loading your transactions')
-        else if (history.rows.isEmpty)
-          const ApiStateCard(
-            title: 'Transactions',
-            message: 'No transactions in this period.',
-            tone: ApiStateTone.info,
-          )
-        else ...[
-          SizedBox(
-            width: double.infinity,
-            child: SurfaceCard(
-              padding: const EdgeInsets.symmetric(
-                horizontal: BocSpace.md,
-                vertical: BocSpace.xxs,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (var index = 0; index < history.rows.length; index++) ...[
-                    if (index > 0)
-                      Divider(color: context.bocColors.border, height: 1),
-                    _historyRow(history.rows[index]),
-                  ],
-                ],
-              ),
-            ),
+        BocSkeletonHandoff(
+          // A new account, range, session or privacy state never fades
+          // between unrelated rows.
+          identity: (
+            ref.watch(authSessionProvider)?.userId,
+            key,
+            ref.watch(homeBalanceHiddenProvider),
           ),
-          PagedRowsFooter(
-            rows: history,
-            onShowMore: () =>
-                ref.read(coreAccountHistoryProvider(key).notifier).loadMore(),
+          loading: history == null && !state.isError,
+          skeleton: const _HistorySkeleton(),
+          loadingLabel: 'Loading your transactions',
+          // Only rows fade in; the empty and error cards appear at once.
+          animateContent: history != null && history.rows.isNotEmpty,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (history == null)
+                ApiStateCard(
+                  title: 'Transactions unavailable',
+                  message:
+                      state.message ?? "We couldn't load your transactions.",
+                  tone: ApiStateTone.error,
+                  actionLabel: 'Retry',
+                  onAction: () =>
+                      ref.invalidate(coreAccountHistoryProvider(key)),
+                )
+              else if (history.rows.isEmpty)
+                const ApiStateCard(
+                  title: 'Transactions',
+                  message: 'No transactions in this period.',
+                  tone: ApiStateTone.info,
+                )
+              else ...[
+                _HistoryCard(
+                  rows: [for (final row in history.rows) _historyRow(row)],
+                ),
+                PagedRowsFooter(
+                  rows: history,
+                  onShowMore: () => ref
+                      .read(coreAccountHistoryProvider(key).notifier)
+                      .loadMore(),
+                ),
+              ],
+            ],
           ),
-        ],
+        ),
       ],
     );
   }
@@ -143,82 +148,175 @@ class _CoreAccountHistoryListState
         hidden: ref.read(homeBalanceHiddenProvider),
         accountNumber: widget.accountNumber,
       ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: BocSpace.md),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
+      child: _HistoryRowFrame(
+        icon: DecoratedBox(
+          decoration: BoxDecoration(
+            color: iconBackground,
+            borderRadius: BorderRadius.circular(BocRadius.sm),
+          ),
+          child: Icon(
+            credit
+                ? IconsaxPlusLinear.arrow_down_1
+                : IconsaxPlusLinear.arrow_up,
+            color: accent,
+            size: 20,
+          ),
+        ),
+        title: Text(
+          row.narration ?? (credit ? 'Money received' : 'Money sent'),
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: _HistoryRowFrame.titleStyle(theme),
+        ),
+        date: Row(
           children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: iconBackground,
-                borderRadius: BorderRadius.circular(BocRadius.sm),
-              ),
-              child: Icon(
-                credit
-                    ? IconsaxPlusLinear.arrow_down_1
-                    : IconsaxPlusLinear.arrow_up,
-                color: accent,
-                size: 20,
-              ),
-            ),
-            const SizedBox(width: BocSpace.sm),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    row.narration ?? (credit ? 'Money received' : 'Money sent'),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: BocSpace.xxs),
-                  Row(
-                    children: [
-                      Flexible(
-                        child: Text(
-                          date,
-                          maxLines: 2,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: colors.textSecondary,
-                          ),
-                        ),
-                      ),
-                      if (row.reversed) ...[
-                        const SizedBox(width: BocSpace.xs),
-                        const CoreReversedIndicator(),
-                      ],
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: BocSpace.xs),
-            Expanded(
+            Flexible(
               child: Text(
-                displayAmount,
-                textAlign: TextAlign.end,
-                style: theme.textTheme.titleSmall?.figures.copyWith(
-                  color: credit && !row.reversed
-                      ? colors.successText
-                      : colors.textPrimary,
-                  fontWeight: FontWeight.w700,
-                ),
+                date,
+                maxLines: 2,
+                style: _HistoryRowFrame.dateStyle(
+                  theme,
+                )?.copyWith(color: colors.textSecondary),
               ),
             ),
-            const SizedBox(width: BocSpace.xxs),
-            Icon(
-              IconsaxPlusLinear.arrow_right_3,
-              size: 16,
-              color: colors.textTertiary,
-            ),
+            if (row.reversed) ...[
+              const SizedBox(width: BocSpace.xs),
+              const CoreReversedIndicator(),
+            ],
           ],
         ),
+        amount: Text(
+          displayAmount,
+          textAlign: TextAlign.end,
+          style: _HistoryRowFrame.amountStyle(theme)?.copyWith(
+            color: credit && !row.reversed
+                ? colors.successText
+                : colors.textPrimary,
+          ),
+        ),
+        chevron: Icon(
+          IconsaxPlusLinear.arrow_right_3,
+          size: _HistoryRowFrame.chevronSize,
+          color: colors.textTertiary,
+        ),
       ),
+    );
+  }
+}
+
+/// The history card: rows on one surface with dividers between them.
+class _HistoryCard extends StatelessWidget {
+  const _HistoryCard({required this.rows});
+
+  final List<Widget> rows;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: double.infinity,
+    child: SurfaceCard(
+      padding: const EdgeInsets.symmetric(
+        horizontal: BocSpace.md,
+        vertical: BocSpace.xxs,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var index = 0; index < rows.length; index++) ...[
+            if (index > 0) Divider(color: context.bocColors.border, height: 1),
+            rows[index],
+          ],
+        ],
+      ),
+    ),
+  );
+}
+
+/// One history row's layout and text roles, shared by the loading rows so
+/// the handoff keeps the card's shape.
+class _HistoryRowFrame extends StatelessWidget {
+  const _HistoryRowFrame({
+    required this.icon,
+    required this.title,
+    required this.date,
+    required this.amount,
+    required this.chevron,
+  });
+
+  static const iconSize = 40.0;
+  static const chevronSize = 16.0;
+
+  static TextStyle? titleStyle(ThemeData theme) =>
+      theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600);
+  static TextStyle? dateStyle(ThemeData theme) => theme.textTheme.bodySmall;
+  static TextStyle? amountStyle(ThemeData theme) =>
+      theme.textTheme.titleSmall?.figures.copyWith(fontWeight: FontWeight.w700);
+
+  final Widget icon;
+  final Widget title;
+  final Widget date;
+  final Widget amount;
+  final Widget chevron;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: BocSpace.md),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        SizedBox.square(dimension: iconSize, child: icon),
+        const SizedBox(width: BocSpace.sm),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              title,
+              const SizedBox(height: BocSpace.xxs),
+              date,
+            ],
+          ),
+        ),
+        const SizedBox(width: BocSpace.xs),
+        Expanded(child: amount),
+        const SizedBox(width: BocSpace.xxs),
+        chevron,
+      ],
+    ),
+  );
+}
+
+/// Dated rows while the first page of a range loads. The handoff around it
+/// owns the loading announcement.
+class _HistorySkeleton extends StatelessWidget {
+  const _HistorySkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return _HistoryCard(
+      rows: [
+        for (var i = 0; i < 4; i++)
+          _HistoryRowFrame(
+            icon: const AppShimmerBlock(
+              width: _HistoryRowFrame.iconSize,
+              height: _HistoryRowFrame.iconSize,
+              radius: BocRadius.sm,
+            ),
+            title: AppShimmerLine(
+              style: _HistoryRowFrame.titleStyle(theme),
+              width: 140,
+            ),
+            date: AppShimmerLine(
+              style: _HistoryRowFrame.dateStyle(theme),
+              width: 112,
+            ),
+            amount: AppShimmerLine(
+              style: _HistoryRowFrame.amountStyle(theme),
+              width: 72,
+              alignment: AlignmentDirectional.centerEnd,
+            ),
+            chevron: const SizedBox(width: _HistoryRowFrame.chevronSize),
+          ),
+      ],
     );
   }
 }

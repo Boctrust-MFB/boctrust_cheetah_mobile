@@ -522,55 +522,77 @@ extension _AccountScreens on _AccountPageState {
       body: ListView(
         padding: const EdgeInsets.only(top: BocSpace.xs, bottom: BocSpace.lg),
         children: [
-          SettingsGroup(
-            children: [
-              SettingsTile(
-                icon: IconsaxPlusLinear.personalcard,
-                title: 'Name',
-                // displayName falls back to a generic label; show the gap
-                // honestly instead of presenting that label as a name.
-                subtitle: _profileName(profile) ?? 'Not provided yet',
-              ),
-              SettingsTile(
-                icon: IconsaxPlusLinear.sms,
-                title: 'Registered identifier',
-                subtitle: identifier,
-              ),
-              if (profile?.email != null)
+          // Only the server's details wait on a skeleton; Delete account
+          // stays in place.
+          BocSkeletonHandoff(
+            identity: session?.userId ?? '',
+            loading:
+                profile == null &&
+                session != null &&
+                (profileState.status == ServiceStatus.idle ||
+                    profileState.isLoading),
+            skeleton: const SettingsGroup(
+              children: [
+                SettingsTileSkeleton(titleWidth: 56, subtitleWidth: 140),
+                SettingsTileSkeleton(titleWidth: 140, subtitleWidth: 180),
+                SettingsTileSkeleton(titleWidth: 120, subtitleWidth: 96),
+              ],
+            ),
+            loadingLabel: 'Loading your profile',
+            // Without a profile the session's fallbacks appear at once.
+            animateContent: profile != null,
+            child: SettingsGroup(
+              children: [
                 SettingsTile(
-                  icon: IconsaxPlusLinear.sms_tracking,
-                  title: 'Email verification',
-                  subtitle: profile!.isVerifiedEmail
-                      ? 'Verified'
-                      : 'Verify ${profile.email}',
-                  trailing: profile.isVerifiedEmail
-                      ? SmallPill.success('Verified')
-                      : null,
-                  onTap: profile.isVerifiedEmail
-                      ? null
-                      : () => showContactVerificationSheet(
-                          phone: false,
-                          initialValue: profile.email,
-                        ),
+                  icon: IconsaxPlusLinear.personalcard,
+                  title: 'Name',
+                  // displayName falls back to a generic label; show the gap
+                  // honestly instead of presenting that label as a name.
+                  subtitle: _profileName(profile) ?? 'Not provided yet',
                 ),
-              if (profile != null)
                 SettingsTile(
-                  icon: IconsaxPlusLinear.mobile,
-                  title: 'Phone number',
-                  subtitle: hasPhoneNumber ? phoneNumber! : 'Add phone number',
-                  trailing: hasVerifiedPhone
-                      ? SmallPill.success('Verified')
-                      : hasPhoneNumber
-                      ? SmallPill.pending('Verify')
-                      : null,
-                  onTap: hasVerifiedPhone
-                      ? null
-                      : () => showContactVerificationSheet(
-                          phone: true,
-                          initialValue: hasPhoneNumber ? phoneNumber : null,
-                        ),
+                  icon: IconsaxPlusLinear.sms,
+                  title: 'Registered identifier',
+                  subtitle: identifier,
                 ),
-            ],
+                if (profile?.email != null)
+                  SettingsTile(
+                    icon: IconsaxPlusLinear.sms_tracking,
+                    title: 'Email verification',
+                    subtitle: profile!.isVerifiedEmail
+                        ? 'Verified'
+                        : 'Verify ${profile.email}',
+                    trailing: profile.isVerifiedEmail
+                        ? SmallPill.success('Verified')
+                        : null,
+                    onTap: profile.isVerifiedEmail
+                        ? null
+                        : () => showContactVerificationSheet(
+                            phone: false,
+                            initialValue: profile.email,
+                          ),
+                  ),
+                if (profile != null)
+                  SettingsTile(
+                    icon: IconsaxPlusLinear.mobile,
+                    title: 'Phone number',
+                    subtitle: hasPhoneNumber
+                        ? phoneNumber!
+                        : 'Add phone number',
+                    trailing: hasVerifiedPhone
+                        ? SmallPill.success('Verified')
+                        : hasPhoneNumber
+                        ? SmallPill.pending('Verify')
+                        : null,
+                    onTap: hasVerifiedPhone
+                        ? null
+                        : () => showContactVerificationSheet(
+                            phone: true,
+                            initialValue: hasPhoneNumber ? phoneNumber : null,
+                          ),
+                  ),
+              ],
+            ),
           ),
           // Kept apart from everyday actions (and from Sign out on the
           // Account hub) so it cannot be hit by mistake.

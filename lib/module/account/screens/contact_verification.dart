@@ -226,25 +226,20 @@ extension ContactVerification on ConsumerState {
                           inputFormatters: [NigerianPhoneInputFormatter()],
                         ),
                         const SizedBox(height: 12),
-                        SegmentedButton<PhoneVerificationChannel>(
+                        BocSegmentedControl<PhoneVerificationChannel>(
                           segments: const [
-                            ButtonSegment(
-                              value: PhoneVerificationChannel.sms,
-                              label: Text('SMS'),
-                            ),
-                            ButtonSegment(
+                            (value: PhoneVerificationChannel.sms, label: 'SMS'),
+                            (
                               value: PhoneVerificationChannel.whatsapp,
-                              label: Text('WhatsApp'),
+                              label: 'WhatsApp',
                             ),
                           ],
-                          selected: {channel},
-                          onSelectionChanged: state.isLoading
-                              ? null
-                              : (selection) {
-                                  setSheetState(
-                                    () => channel = selection.single,
-                                  );
-                                },
+                          selected: channel,
+                          // The channel stays put while a code is sending.
+                          onChanged: (next) {
+                            if (state.isLoading) return;
+                            setSheetState(() => channel = next);
+                          },
                         ),
                       ],
                       if (state.isError && emailError == null) ...[

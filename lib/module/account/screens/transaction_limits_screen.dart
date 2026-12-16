@@ -7,6 +7,8 @@ import '../../../app/theme.dart';
 import '../../../utils/utils.dart';
 import '../../app_flow/app_ui.dart';
 import '../../app_flow/flow_page.dart';
+import '../../home/provider/home_provider.dart';
+import '../../onboarding/provider/auth_session_provider.dart';
 import '../../../utils/input_formatters.dart';
 import '../../core_banking/model/core_money.dart';
 import '../../core_banking/provider/core_transfer_attempt_provider.dart';
@@ -197,40 +199,53 @@ class _TransactionLimitsScreenState
             ).clearOfNav(context),
             children: [
               ..._updateResult(),
-              switch (limits) {
-                AsyncData(:final value) when value.data != null && _editing =>
-                  _editor(value.data!),
-                AsyncData(:final value) when value.data != null => Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _limits(value.data!),
-                    ..._changeAction(value.data!),
-                  ],
+              BocSkeletonHandoff(
+                identity: (
+                  ref.watch(authSessionProvider)?.userId,
+                  ref.watch(homeBalanceHiddenProvider),
                 ),
-                // Tier 0 has no limits to show until BVN and liveness. Core's
-                // tier can lag the User Service's, so a customer the User
-                // Service already verified sees Core's own reason instead.
-                AsyncData(:final value)
-                    when value.statusCode == 403 &&
-                        ref.watch(userTierProvider).data?.currentTier == 0 =>
-                  ApiStateCard(
-                    title: 'Verify your identity',
-                    message:
-                        'Verify your BVN and complete a liveness check to '
-                        'see your limits.',
-                    tone: ApiStateTone.info,
-                    actionLabel: 'Verify now',
-                    onAction: () => go(AppRoutes.tier1Bvn),
+                loading: limits is! AsyncData,
+                skeleton: _limits(null),
+                loadingLabel: 'Loading your limits',
+                // Only the limits fade in; the other cards appear at once.
+                animateContent: limits.value?.data != null && !_editing,
+                child: switch (limits) {
+                  AsyncData(:final value) when value.data != null && _editing =>
+                    _editor(value.data!),
+                  AsyncData(:final value) when value.data != null => Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _limits(value.data!),
+                      ..._changeAction(value.data!),
+                    ],
                   ),
-                AsyncData(:final value) => ApiStateCard(
-                  title: 'Limits unavailable',
-                  message: value.message ?? "We couldn't load your limits.",
-                  tone: ApiStateTone.error,
-                  actionLabel: 'Retry',
-                  onAction: () => ref.invalidate(transactionLimitsProvider),
-                ),
-                _ => const ApiLoadingSection(label: 'Loading your limits'),
-              },
+                  // Tier 0 has no limits to show until BVN and liveness.
+                  // Core's tier can lag the User Service's, so a customer
+                  // the User Service already verified sees Core's own
+                  // reason instead.
+                  AsyncData(:final value)
+                      when value.statusCode == 403 &&
+                          ref.watch(userTierProvider).data?.currentTier == 0 =>
+                    ApiStateCard(
+                      title: 'Verify your identity',
+                      message:
+                          'Verify your BVN and complete a liveness check to '
+                          'see your limits.',
+                      tone: ApiStateTone.info,
+                      actionLabel: 'Verify now',
+                      onAction: () => go(AppRoutes.tier1Bvn),
+                    ),
+                  AsyncData(:final value) => ApiStateCard(
+                    title: 'Limits unavailable',
+                    message: value.message ?? "We couldn't load your limits.",
+                    tone: ApiStateTone.error,
+                    actionLabel: 'Retry',
+                    onAction: () => ref.invalidate(transactionLimitsProvider),
+                  ),
+                  // Loading: the skeleton shows instead.
+                  _ => const SizedBox.shrink(),
+                },
+              ),
             ],
           ),
         ),
@@ -238,28 +253,30 @@ class _TransactionLimitsScreenState
     );
   }
 
-  Widget _limits(TransactionLimits limits) {
+  /// The limits, or with null [limits] their loading shape: the same
+  /// heading, intro and cards, with bars where the server's values go.
+  Widget _limits(TransactionLimits? limits) {
+    final text = Theme.of(context).textTheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          'Tier ${limits.tier}',
-          style: Theme.of(context).textTheme.titleLarge,
-        ),
+        if (limits == null)
+          AppShimmerLine(style: text.titleLarge, width: 72)
+        else
+          Text('Tier ${limits.tier}', style: text.titleLarge),
         const SizedBox(height: BocSpace.xxs),
         Text(
           'Your current limit is the lower of your set limit and your tier '
           'maximum.',
-          style: Theme.of(context).textTheme.bodyMedium,
+          style: text.bodyMedium,
         ),
         const SizedBox(height: BocSpace.md),
-        for (final (label, limit) in [
-          ('Single transfer', limits.singleTransfer),
-          ('Daily transfers', limits.dailyTransfer),
-          ('Single bill payment', limits.singleBillPayment),
-        ]) ...[
-          _TransactionLimitCard(label: label, limit: limit),
-          if (label != 'Single bill payment')
+        for (final field in _LimitField.values) ...[
+          _TransactionLimitCard(
+            label: field.label,
+            limit: limits == null ? null : field.of(limits),
+          ),
+          if (field != _LimitField.values.last)
             const SizedBox(height: BocSpace.sm),
         ],
       ],
@@ -404,7 +421,9 @@ class _TransactionLimitCard extends StatelessWidget {
   const _TransactionLimitCard({required this.label, required this.limit});
 
   final String label;
-  final TransactionLimit limit;
+
+  /// Null while the limits load: bars stand in for the amounts.
+  final TransactionLimit? limit;
 
   String _money(String? naira) =>
       formatApiAmount(naira, currency: 'NGN') ?? 'Unavailable';
@@ -412,6 +431,8 @@ class _TransactionLimitCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final limit = this.limit;
+    final amountStyle = theme.textTheme.headlineSmall?.figures;
     return SurfaceCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -420,21 +441,21 @@ class _TransactionLimitCard extends StatelessWidget {
           const SizedBox(height: BocSpace.sm),
           Text('Current limit', style: theme.textTheme.bodySmall),
           const SizedBox(height: BocSpace.xxs),
-          Text(
-            _money(limit.effective),
-            style: theme.textTheme.headlineSmall?.figures,
-          ),
+          if (limit == null)
+            AppShimmerLine(style: amountStyle, width: 150)
+          else
+            Text(_money(limit.effective), style: amountStyle),
           const Divider(height: BocSpace.xl),
-          if (limit.custom != null) ...[
+          if (limit?.custom != null) ...[
             _TransactionLimitRow(
               label: 'Your set limit',
-              value: _money(limit.custom),
+              value: _money(limit!.custom),
             ),
             const SizedBox(height: BocSpace.sm),
           ],
           _TransactionLimitRow(
             label: 'Tier maximum',
-            value: _money(limit.business),
+            value: limit == null ? null : _money(limit.business),
           ),
         ],
       ),
@@ -446,18 +467,30 @@ class _TransactionLimitRow extends StatelessWidget {
   const _TransactionLimitRow({required this.label, required this.value});
 
   final String label;
-  final String value;
+
+  /// Null while the limits load: a bar stands in for it.
+  final String? value;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final stack = MediaQuery.textScalerOf(context).scale(1) > 1.3;
     final labelText = Text(label, style: theme.textTheme.bodySmall);
-    final valueText = Text(
-      value,
-      textAlign: stack ? TextAlign.left : TextAlign.right,
-      style: theme.textTheme.titleSmall?.figures,
-    );
+    final valueStyle = theme.textTheme.titleSmall?.figures;
+    final value = this.value;
+    final valueText = value == null
+        ? AppShimmerLine(
+            style: valueStyle,
+            width: 96,
+            alignment: stack
+                ? AlignmentDirectional.centerStart
+                : AlignmentDirectional.centerEnd,
+          )
+        : Text(
+            value,
+            textAlign: stack ? TextAlign.left : TextAlign.right,
+            style: valueStyle,
+          );
     if (stack) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
