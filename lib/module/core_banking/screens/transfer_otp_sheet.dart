@@ -20,6 +20,7 @@ Future<bool> collectTransferOtp(
 }) async =>
     await AppActionSheet.show<bool>(
       context: context,
+      emphasis: BocModalEmphasis.consequential,
       builder: (_) =>
           TransferOtpSheet(verifyCode: verifyCode, resendCode: resendCode),
     ) ??

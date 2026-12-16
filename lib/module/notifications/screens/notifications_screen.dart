@@ -58,6 +58,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
     }
     await showModalBottomSheet<void>(
       context: context,
+      barrierColor: BocStagedFocus.barrierColor(BocModalEmphasis.routine),
       useSafeArea: true,
       builder: (context) => Padding(
         padding: const EdgeInsets.all(BocSpace.gutter),

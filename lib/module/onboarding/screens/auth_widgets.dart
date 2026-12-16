@@ -34,6 +34,7 @@ Future<void> confirmSignOut(BuildContext context, WidgetRef ref) async {
   if (ref.read(logoutProvider).isLoading) return;
   final confirmed = await showDialog<bool>(
     context: context,
+    barrierColor: BocStagedFocus.barrierColor(BocModalEmphasis.routine),
     builder: (dialogContext) => AlertDialog(
       title: const Text('Sign out?'),
       content: const Text(

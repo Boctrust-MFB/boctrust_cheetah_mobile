@@ -802,6 +802,7 @@ extension SavingsPlanScreens on FlowPageState {
     final fee = percent == null ? 'the' : 'a $percent%';
     final confirmed = await AppConfirmSheet.show(
       context,
+      emphasis: BocModalEmphasis.consequential,
       title: 'Withdraw?',
       message: matured
           ? 'Your money will move to Boc Flex Savings.'
@@ -815,6 +816,7 @@ extension SavingsPlanScreens on FlowPageState {
     if (!confirmed || !mounted) return;
     final withdrawn = await AppActionSheet.show<bool>(
       context: context,
+      emphasis: BocModalEmphasis.consequential,
       isDismissible: false,
       enableDrag: false,
       builder: (_) => SavingsPlanWithdrawSheet(
@@ -1043,7 +1045,9 @@ class _SavingsPlanWizardState extends ConsumerState<_SavingsPlanWizard> {
     final name = _draft.name.trim();
     return await showDialog<bool>(
           context: context,
-          barrierColor: BocStagedFocus.barrierColor(BocModalEmphasis.routine),
+          barrierColor: BocStagedFocus.barrierColor(
+            BocModalEmphasis.consequential,
+          ),
           builder: (dialog) => AlertDialog(
             title: const Text('Confirm opening transfer'),
             content: Column(

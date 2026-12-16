@@ -410,6 +410,7 @@ abstract final class BocUnavailableSheet {
   static Future<void> show(BuildContext context, {String? title}) {
     return showModalBottomSheet<void>(
       context: context,
+      barrierColor: BocStagedFocus.barrierColor(BocModalEmphasis.routine),
       useSafeArea: true,
       isScrollControlled: true,
       builder: (sheetContext) {

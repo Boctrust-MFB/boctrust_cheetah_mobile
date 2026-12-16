@@ -23,6 +23,7 @@ Future<String?> collectCoreTransactionPin(
   String confirmLabel = 'Confirm transfer',
 }) => AppActionSheet.show<String>(
   context: context,
+  emphasis: BocModalEmphasis.consequential,
   builder: (_) => TransactionPinSheet(
     summary: summary,
     errorMessage: errorMessage,

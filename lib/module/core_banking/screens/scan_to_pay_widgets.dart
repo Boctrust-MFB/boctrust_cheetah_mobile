@@ -418,6 +418,7 @@ Future<bool> confirmScannedRecipient(
   HapticFeedback.lightImpact();
   final go = await AppActionSheet.show<bool>(
     context: context,
+    emphasis: BocModalEmphasis.consequential,
     builder: (sheet) => AppActionSheet(
       icon: IconsaxPlusLinear.user_tick,
       title: 'Confirm recipient',

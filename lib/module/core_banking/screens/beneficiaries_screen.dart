@@ -90,6 +90,7 @@ class _BeneficiariesViewState extends ConsumerState<BeneficiariesView> {
   Future<void> _confirmAndDelete(Beneficiary beneficiary) async {
     final confirmed = await showDialog<bool>(
       context: context,
+      barrierColor: BocStagedFocus.barrierColor(BocModalEmphasis.consequential),
       builder: (context) => AlertDialog(
         title: const Text('Remove beneficiary?'),
         content: Text(
@@ -216,6 +217,9 @@ class _BeneficiariesViewState extends ConsumerState<BeneficiariesView> {
               label: 'Add bank account',
               onPressed: () => showModalBottomSheet<void>(
                 context: context,
+                barrierColor: BocStagedFocus.barrierColor(
+                  BocModalEmphasis.routine,
+                ),
                 isScrollControlled: true,
                 useSafeArea: true,
                 builder: (_) => const _AddBankBeneficiary(),

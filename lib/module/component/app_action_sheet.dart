@@ -36,6 +36,9 @@ class AppActionSheet extends StatelessWidget {
     required WidgetBuilder builder,
     bool isDismissible = true,
     bool enableDrag = true,
+
+    /// PIN/OTP, security, freeze, delete and money-moving confirmations must
+    /// pass [BocModalEmphasis.consequential]; the default is routine.
     BocModalEmphasis emphasis = BocModalEmphasis.routine,
   }) => showModalBottomSheet<T>(
     context: context,
@@ -206,6 +209,9 @@ abstract final class AppConfirmSheet {
     required String confirmLabel,
     String cancelLabel = 'Cancel',
     bool destructive = false,
+
+    /// PIN/OTP, security, freeze, delete and money-moving confirmations must
+    /// pass [BocModalEmphasis.consequential]; the default is routine.
     BocModalEmphasis emphasis = BocModalEmphasis.routine,
   }) async {
     final confirmed = await showModalBottomSheet<bool>(

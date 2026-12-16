@@ -43,6 +43,7 @@ extension ContactVerification on ConsumerState {
 
     final verified = await showModalBottomSheet<bool>(
       context: context,
+      barrierColor: BocStagedFocus.barrierColor(BocModalEmphasis.consequential),
       isScrollControlled: true,
       builder: (sheetContext) => _SheetControllers(
         initialIdentifier: initialValue ?? '',

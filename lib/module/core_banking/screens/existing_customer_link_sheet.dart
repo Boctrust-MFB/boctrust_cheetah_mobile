@@ -38,6 +38,7 @@ Future<void> showExistingCustomerLinkSheet(
     );
     await AppActionSheet.show<void>(
       context: context,
+      emphasis: BocModalEmphasis.consequential,
       isDismissible: false,
       enableDrag: false,
       builder: (_) => const ExistingCustomerLinkSheet(),
@@ -181,6 +182,7 @@ class _ExistingCustomerLinkSheetState
   Future<void> _notMine() async {
     final confirmed = await AppConfirmSheet.show(
       context,
+      emphasis: BocModalEmphasis.consequential,
       title: "These aren't your accounts?",
       message:
           "We'll refer you to a branch to sort this out. You can't link "

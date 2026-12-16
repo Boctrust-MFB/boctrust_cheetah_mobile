@@ -825,6 +825,7 @@ extension KycScreens on KycScreenState {
   ) async {
     final granted = await showDialog<bool>(
       context: context,
+      barrierColor: BocStagedFocus.barrierColor(BocModalEmphasis.consequential),
       builder: (dialogContext) => AlertDialog(
         title: const Text('Consent to identity verification'),
         content: SingleChildScrollView(
