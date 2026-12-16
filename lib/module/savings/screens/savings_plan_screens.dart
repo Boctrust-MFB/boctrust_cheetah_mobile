@@ -433,7 +433,7 @@ extension SavingsPlanScreens on FlowPageState {
       onBack: back,
       onSectionSelected: goSection,
       actions: [
-        PopupMenuButton<String>(
+        BocOriginMenuButton<String>(
           tooltip: 'More options',
           onSelected: (action) => switch (action) {
             'edit' => _gatedPlanAction(FeatureCapability.savingsPlanEdit),
@@ -448,7 +448,7 @@ extension SavingsPlanScreens on FlowPageState {
               ),
             _ => _withdrawFromPlan(plan, accountNumber),
           },
-          itemBuilder: (_) => [
+          items: [
             if (ref
                 .read(
                   featureAvailabilityProvider(
@@ -456,14 +456,15 @@ extension SavingsPlanScreens on FlowPageState {
                   ),
                 )
                 .isAvailable)
-              const PopupMenuItem(
+              (
                 value: 'interest',
-                child: Text('Interest history'),
+                label: 'Interest history',
+                destructive: false,
               ),
-            const PopupMenuItem(value: 'edit', child: Text('Edit plan')),
-            const PopupMenuItem(value: 'withdraw', child: Text('Withdraw')),
+            (value: 'edit', label: 'Edit plan', destructive: false),
+            (value: 'withdraw', label: 'Withdraw', destructive: false),
             if (canDelete)
-              const PopupMenuItem(value: 'delete', child: Text('Delete plan')),
+              (value: 'delete', label: 'Delete plan', destructive: true),
           ],
         ),
       ],

@@ -63,6 +63,7 @@ part '../component/list_tiles.dart';
 part '../component/squash_switch.dart';
 
 part '../component/money_widgets.dart';
+part '../component/origin_menu.dart';
 
 part '../component/payment_widgets.dart';
 
