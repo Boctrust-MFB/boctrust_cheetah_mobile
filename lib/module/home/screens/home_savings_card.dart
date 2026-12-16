@@ -174,7 +174,7 @@ class HomeSavingsCard extends ConsumerWidget {
               Text(headline, style: theme.textTheme.titleMedium?.figures),
               if (interestLine != null) ...[
                 const SizedBox(height: BocSpace.xxs),
-                Text(
+                MoneyAwareText(
                   interestLine,
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: context.bocColors.textSecondary,

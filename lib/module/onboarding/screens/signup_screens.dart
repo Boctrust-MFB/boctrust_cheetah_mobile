@@ -227,11 +227,24 @@ class _SignupOtpScreenState extends ConsumerState<SignupOtpScreen> {
                           );
                         }
                       },
-                child: Text(
-                  wait > Duration.zero
-                      ? 'Resend code in ${_formatWait(wait)}'
-                      : "Didn't get it? Resend code",
-                ),
+                child: wait > Duration.zero
+                    ? Semantics(
+                        label: 'Resend code in ${_formatWait(wait)}',
+                        excludeSemantics: true,
+                        child: Text.rich(
+                          TextSpan(
+                            children: [
+                              const TextSpan(text: 'Resend code in '),
+                              // A fixed m:ss slot, so the label holds still.
+                              figureSlotSpan(
+                                _formatWait(wait),
+                                reserve: '0:00',
+                              ),
+                            ],
+                          ),
+                        ),
+                      )
+                    : const Text("Didn't get it? Resend code"),
               ),
               if (state.statusCode != 429 || wait > Duration.zero)
                 AuthStateMessage(state, emailInline: emailError != null),

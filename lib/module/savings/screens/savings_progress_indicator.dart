@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../../app/theme.dart';
+import '../../app_flow/app_ui.dart';
 import '../model/savings_plan_progress.dart';
 
 /// The height of a savings progress track, shared with its skeletons.
@@ -29,15 +30,22 @@ class SavingsProgressIndicator extends StatelessWidget {
     ).textTheme.bodySmall?.copyWith(color: context.bocColors.textSecondary);
     // Same threshold as SavingsFactGroup: parts stack at large text sizes.
     final stacked = MediaQuery.textScalerOf(context).scale(1) > 1.3;
-    Widget label(String text) => stacked
+    final days = progress.daysToMaturity;
+    Widget label(String text, {int? days}) => stacked
         ? Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               for (final part in text.split(kSavingsProgressSeparator))
-                Text.rich(_figureSpan(part), style: style),
+                Text.rich(
+                  _figureSpan(part, days: days, style: style),
+                  style: style,
+                ),
             ],
           )
-        : Text.rich(_figureSpan(text), style: style);
+        : Text.rich(
+            _figureSpan(text, days: days, style: style),
+            style: style,
+          );
 
     const gap = SizedBox(height: BocSpace.xxs);
     final children = <Widget>[
@@ -56,7 +64,7 @@ class SavingsProgressIndicator extends StatelessWidget {
           _SavingsTrack(fraction: fraction, accent: accent),
           gap,
         ],
-        label(maturity),
+        label(maturity, days: days),
       ],
     ];
     return Semantics(
@@ -119,16 +127,25 @@ class _SavingsTrack extends StatelessWidget {
 
 final _figureRun = RegExp(r'\d[\d,]*%?');
 
-/// [text] with its digit runs in the tabular figure font.
-TextSpan _figureSpan(String text) {
+/// [text] with its digit runs in the tabular figure font. A leading [days]
+/// count sits in a slot at least three digits wide, so `10` to `9` does not
+/// move "days to maturity"; larger counts widen it.
+TextSpan _figureSpan(String text, {int? days, TextStyle? style}) {
   final children = <InlineSpan>[];
   var start = 0;
   for (final match in _figureRun.allMatches(text)) {
     if (match.start > start) {
       children.add(TextSpan(text: text.substring(start, match.start)));
     }
+    final run = match.group(0)!;
     children.add(
-      TextSpan(text: match.group(0), style: const TextStyle().figures),
+      days != null && match.start == 0 && run == '$days'
+          ? figureSlotSpan(
+              run,
+              reserve: '0' * (run.length < 3 ? 3 : run.length),
+              style: style,
+            )
+          : TextSpan(text: run, style: const TextStyle().figures),
     );
     start = match.end;
   }

@@ -73,8 +73,8 @@ class SavingsPlanHero extends StatelessWidget {
       details: [
         if (rate != null) ...[
           const SizedBox(height: BocSpace.xxs),
-          Text(
-            rate!,
+          Text.rich(
+            figureRunSpan(rate!),
             style: theme.textTheme.bodyMedium?.copyWith(
               color: colors.textSecondary,
             ),
@@ -237,8 +237,8 @@ class SavingsFactGroup extends StatelessWidget {
             child: _factRow(
               stacked: stacked,
               label: Text(item.label, style: theme.textTheme.bodySmall),
-              value: Text(
-                item.value,
+              value: Text.rich(
+                _factValueSpan(item.value),
                 style: theme.textTheme.titleSmall,
                 textAlign: stacked ? TextAlign.start : TextAlign.end,
               ),
@@ -248,6 +248,23 @@ class SavingsFactGroup extends StatelessWidget {
     );
   }
 }
+
+final _dayCountValue = RegExp(r'^\d[\d,]* days?$');
+
+/// A fact's value, with amounts and day counts in the figure font. Dates stay
+/// in the body font.
+TextSpan _factValueSpan(String value) => TextSpan(
+  children: [
+    for (final part in moneySpan(value).children!)
+      if (part case TextSpan(
+        :final text?,
+        style: null,
+      ) when _dayCountValue.hasMatch(text))
+        figureRunSpan(text)
+      else
+        part,
+  ],
+);
 
 /// Values stack under their labels at large text sizes, the same threshold
 /// `BocSummaryGrid` uses.
@@ -391,14 +408,11 @@ class SavingsActivityRow extends StatelessWidget {
                 constraints: BoxConstraints(
                   maxWidth: MediaQuery.sizeOf(context).width * 0.36,
                 ),
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerRight,
-                  child: Text(
-                    amount!,
-                    style: theme.textTheme.titleSmall?.figures.copyWith(
-                      color: colors.textPrimary,
-                    ),
+                child: Text(
+                  amount!,
+                  textAlign: TextAlign.end,
+                  style: theme.textTheme.titleSmall?.figures.copyWith(
+                    color: colors.textPrimary,
                   ),
                 ),
               ),

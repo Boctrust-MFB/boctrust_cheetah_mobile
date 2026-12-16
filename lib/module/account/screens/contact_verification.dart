@@ -181,12 +181,29 @@ extension ContactVerification on ConsumerState {
                                         });
                                       }
                                     : null,
-                                child: Text(
-                                  canResend || expired
-                                      ? 'Resend code'
-                                      : 'Resend code in '
+                                child: canResend || expired
+                                    ? const Text('Resend code')
+                                    : Semantics(
+                                        label:
+                                            'Resend code in '
                                             '${cooldownLeft.inSeconds + 1}s',
-                                ),
+                                        excludeSemantics: true,
+                                        child: Text.rich(
+                                          TextSpan(
+                                            children: [
+                                              const TextSpan(
+                                                text: 'Resend code in ',
+                                              ),
+                                              // A fixed two-digit slot, so
+                                              // the label holds still.
+                                              figureSlotSpan(
+                                                '${cooldownLeft.inSeconds + 1}s',
+                                                reserve: '00s',
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
                               ),
                             ),
                             TextButton(
