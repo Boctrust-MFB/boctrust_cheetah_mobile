@@ -378,11 +378,14 @@ class ApiService {
   /// HTTP-date, or null when the header is missing or unreadable. Only this
   /// header is read; no other header is exposed.
   static Duration? _retryAfter(Headers? headers) {
-    final value = headers?.value('retry-after')?.trim();
-    if (value == null || value.isEmpty) return null;
-    final seconds = int.tryParse(value);
-    if (seconds != null) return seconds < 0 ? null : Duration(seconds: seconds);
     try {
+      // A repeated header is ambiguous: read the first, never throw.
+      final value = headers?['retry-after']?.first.trim();
+      if (value == null || value.isEmpty) return null;
+      final seconds = int.tryParse(value);
+      if (seconds != null) {
+        return seconds < 0 ? null : Duration(seconds: seconds);
+      }
       final wait = HttpDate.parse(value).difference(DateTime.now().toUtc());
       return wait.isNegative ? Duration.zero : wait;
     } catch (_) {
