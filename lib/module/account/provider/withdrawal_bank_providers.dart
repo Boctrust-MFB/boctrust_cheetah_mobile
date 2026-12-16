@@ -281,13 +281,15 @@ class WithdrawalBankDraftNotifier
     final token = beginRequest();
     try {
       state = NotifierState.loading(data: draft);
-      // The exact values the server resolved, never the raw form fields.
+      // The exact values the server resolved, never the raw form fields. The
+      // contract lets resolve omit the bank name; the selected bank came from
+      // the server's own bank list and its code matched the resolution.
       final result = await ref
           .read(withdrawalBankServiceProvider)
           .addAccount(
             AddWithdrawalBankAccountRequest(
               bankCode: resolution.bankCode,
-              bankName: resolution.bankName,
+              bankName: resolution.bankName ?? bank.name,
               accountNumber: resolution.accountNumber,
             ),
           );
