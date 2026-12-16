@@ -534,11 +534,25 @@ extension HomeScreenParts on FlowPageState {
     bool pending(NotifierState<Object?> state) =>
         state.data == null &&
         (state.isLoading || state.status == ServiceStatus.idle);
+    // The handoff never crossfades between sessions or masked and unmasked
+    // balances.
+    Widget handoff({required bool loading, required Widget child}) =>
+        BocSkeletonHandoff(
+          identity: (
+            ref.watch(authSessionProvider)?.userId,
+            ref.watch(homeBalanceHiddenProvider),
+          ),
+          loading: loading,
+          skeleton: const _HomeWalletSkeleton(),
+          loadingLabel: 'Loading your wallet',
+          animateContent: flex != null,
+          child: child,
+        );
 
     if (flex == null) {
       if (pending(accountsState) || pending(homeState)) {
         return (
-          page: const _HomeWalletSkeleton(),
+          page: handoff(loading: true, child: const SizedBox.shrink()),
           belowCarousel: const [],
           balanceStale: false,
           balanceMissing: false,
@@ -561,7 +575,7 @@ extension HomeScreenParts on FlowPageState {
               tone: ApiStateTone.info,
             );
       return (
-        page: card,
+        page: handoff(loading: false, child: card),
         belowCarousel: const <Widget>[],
         balanceStale: false,
         balanceMissing: false,
@@ -574,7 +588,10 @@ extension HomeScreenParts on FlowPageState {
     final missing =
         !stale && flex.availableBalance == null && !source.isLoading;
     return (
-      page: _flexWalletCard(flex, loading: source.isLoading, stale: stale),
+      page: handoff(
+        loading: false,
+        child: _flexWalletCard(flex, loading: source.isLoading, stale: stale),
+      ),
       belowCarousel: [
         if (flex.frozenAccountNumber case final frozen?)
           FrozenAccountBanner.flex(
@@ -642,6 +659,8 @@ extension HomeScreenParts on FlowPageState {
     );
   }
 
+  static const _loadingTransactions = 'Loading your transactions';
+
   Widget _homeTransactionsSection(String? accountNumber) {
     final colors = context.bocColors;
     final theme = Theme.of(context);
@@ -667,53 +686,38 @@ extension HomeScreenParts on FlowPageState {
             )
             .isAvailable;
     final hidden = ref.watch(homeBalanceHiddenProvider);
+    final accountsLoading = ref.watch(customerBankAccountsProvider).isLoading;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: Semantics(
-                header: true,
-                child: Text(
-                  'Recent transactions',
-                  style: theme.textTheme.titleMedium,
-                ),
-              ),
-            ),
-            if (canSeeAll)
-              TextButton(
-                onPressed: () => go(AppRoutes.flexStatement),
-                child: const Text('See all'),
-              ),
-          ],
-        ),
-        const SizedBox(height: BocSpace.xxs),
-        if (!available)
-          const ApiStateCard(
-            title: 'Transactions unavailable',
-            message: 'Transaction history is not available right now.',
-            tone: ApiStateTone.info,
-          )
-        else if (accountNumber == null)
-          ref.watch(customerBankAccountsProvider).isLoading
-              ? const ListRowsSkeleton(label: 'Loading your transactions')
-              : _HomeTransactionsEmpty(
-                  message:
-                      'Your transactions will appear when your Flex account is ready.',
-                )
-        else if (history == null && state!.isError)
-          ApiStateCard(
-            title: 'Transactions unavailable',
-            message: state.message ?? "We couldn't load your transactions.",
-            tone: ApiStateTone.warning,
-            actionLabel: 'Retry',
-            onAction: () => ref.invalidate(coreAccountHistoryProvider(key!)),
-          )
-        else if (history == null)
-          const ListRowsSkeleton(label: 'Loading your transactions')
-        else ...[
+    // First load without rows shows the skeleton; a refresh keeps the rows.
+    var loading = false;
+    final Widget body;
+    if (!available) {
+      body = const ApiStateCard(
+        title: 'Transactions unavailable',
+        message: 'Transaction history is not available right now.',
+        tone: ApiStateTone.info,
+      );
+    } else if (accountNumber == null) {
+      loading = accountsLoading;
+      body = const _HomeTransactionsEmpty(
+        message:
+            'Your transactions will appear when your Flex account is ready.',
+      );
+    } else if (history == null && state!.isError) {
+      body = ApiStateCard(
+        title: 'Transactions unavailable',
+        message: state.message ?? "We couldn't load your transactions.",
+        tone: ApiStateTone.warning,
+        actionLabel: 'Retry',
+        onAction: () => ref.invalidate(coreAccountHistoryProvider(key!)),
+      );
+    } else if (history == null) {
+      loading = true;
+      body = const SizedBox.shrink();
+    } else {
+      body = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
           if (history.failure != null) ...[
             ApiStateCard(
               title: 'Refresh failed',
@@ -774,6 +778,44 @@ extension HomeScreenParts on FlowPageState {
               ),
             ),
         ],
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Semantics(
+                header: true,
+                child: Text(
+                  'Recent transactions',
+                  style: theme.textTheme.titleMedium,
+                ),
+              ),
+            ),
+            if (canSeeAll)
+              TextButton(
+                onPressed: () => go(AppRoutes.flexStatement),
+                child: const Text('See all'),
+              ),
+          ],
+        ),
+        const SizedBox(height: BocSpace.xxs),
+        BocSkeletonHandoff(
+          identity: (
+            ref.watch(authSessionProvider)?.userId,
+            accountNumber,
+            CoreHistoryRange.last30Days,
+            hidden,
+          ),
+          loading: loading,
+          skeleton: const ListRowsSkeleton(label: _loadingTransactions),
+          loadingLabel: _loadingTransactions,
+          animateContent: history?.rows.isNotEmpty == true,
+          child: body,
+        ),
       ],
     );
   }
@@ -1036,6 +1078,9 @@ class _HomeIdentityHeader extends StatelessWidget {
   }
 }
 
+/// Laid out on the wallet card's frame: its corner radius, insets and 48 dp
+/// rows, so the handoff to `BalanceCard` keeps the slot's shape. The handoff
+/// owns the loading announcement.
 class _HomeWalletSkeleton extends StatelessWidget {
   const _HomeWalletSkeleton();
 
@@ -1043,40 +1088,47 @@ class _HomeWalletSkeleton extends StatelessWidget {
   Widget build(BuildContext context) {
     const base = BocColors.navy2;
     const highlight = Color(0xFF435B75);
-    Widget bar(double width, double height) => AppShimmerBlock(
-      width: width,
-      height: height,
-      baseColor: base,
-      highlightColor: highlight,
-    );
-    return Semantics(
-      label: 'Loading your wallet',
-      liveRegion: true,
-      child: ExcludeSemantics(
-        child: Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(BocSpace.lg),
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [BocColors.navy2, BocColors.navy],
-            ),
-            borderRadius: BorderRadius.circular(BocRadius.lg),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              bar(130, 16),
-              const SizedBox(height: BocSpace.lg),
-              bar(225, 34),
-              const SizedBox(height: BocSpace.lg),
-              bar(155, 14),
-              const SizedBox(height: BocSpace.sm),
-              bar(200, 14),
-            ],
-          ),
+    Widget row(double width, double height) => SizedBox(
+      height: BocSpace.minTouch,
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: AppShimmerBlock(
+          width: width,
+          height: height,
+          baseColor: base,
+          highlightColor: highlight,
         ),
+      ),
+    );
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(
+        BocSpace.md,
+        BocSpace.xs,
+        BocSpace.md,
+        BocSpace.md,
+      ),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [BocColors.navy2, BocColors.navy],
+        ),
+        borderRadius: BorderRadius.circular(BocRadius.md),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          row(130, 16),
+          row(225, 34),
+          row(155, 14),
+          const AppShimmerBlock(
+            width: 200,
+            height: 14,
+            baseColor: base,
+            highlightColor: highlight,
+          ),
+        ],
       ),
     );
   }

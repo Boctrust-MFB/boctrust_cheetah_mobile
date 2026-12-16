@@ -9,6 +9,7 @@ import '../../../app/theme.dart';
 import '../../../utils/utils.dart';
 import '../../app_flow/app_ui.dart';
 import '../../core_banking/model/core_money.dart';
+import '../../onboarding/provider/auth_session_provider.dart';
 import '../../savings/model/savings_plan_models.dart';
 import '../../savings/model/savings_plan_progress.dart';
 import '../../savings/provider/flex_interest_provider.dart';
@@ -17,6 +18,9 @@ import '../../savings/screens/savings_progress_indicator.dart';
 import '../provider/home_provider.dart';
 
 const _hiddenAmount = '₦ ••••••';
+
+/// The header row's height, shared by the skeleton and the real card.
+const _headerHeight = BocSpace.minTouch;
 
 /// One running plan with its principal already read as kobo, for the total
 /// and the ordering. Its progress comes from `savingsProgressPresentation`.
@@ -56,24 +60,32 @@ class HomeSavingsCard extends ConsumerWidget {
     final failed = reads.length - groups.length;
     // A read with neither data nor a result yet is still loading.
     final loading = reads.any((read) => read.value == null && !read.hasError);
-    final body = loading
-        ? const _SavingsSkeleton()
-        : failed == reads.length
+    final hidden = ref.watch(homeBalanceHiddenProvider);
+    final content = loading || failed == reads.length
         ? null
-        : _content(context, ref, groups, failed, available);
-    if (body == null) return const SizedBox.shrink();
+        : _content(context, ref, groups, failed, available, hidden);
+    if (!loading && content == null) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(top: BocSpace.md),
-      child: body,
+      child: BocSkeletonHandoff(
+        identity: (ref.watch(authSessionProvider)?.userId, hidden),
+        loading: loading,
+        skeleton: const _SavingsSkeleton(),
+        loadingLabel: 'Loading your savings',
+        // Only the plan summary fades in; the invite appears at once.
+        animateContent: content?.isSummary ?? false,
+        child: content?.child ?? const SizedBox.shrink(),
+      ),
     );
   }
 
-  Widget? _content(
+  ({Widget child, bool isSummary})? _content(
     BuildContext context,
     WidgetRef ref,
     List<List<SavingsProductGroup>> groups,
     int failed,
     bool Function(FeatureCapability) available,
+    bool hidden,
   ) {
     final running = [
       for (final group in groups.expand((list) => list))
@@ -89,10 +101,12 @@ class HomeSavingsCard extends ConsumerWidget {
           !available(FeatureCapability.fixedDepositCreate)) {
         return null;
       }
-      return _InviteCard(onTap: () => onNavigate(AppRoutes.savingsHub));
+      return (
+        child: _InviteCard(onTap: () => onNavigate(AppRoutes.savingsHub)),
+        isSummary: false,
+      );
     }
 
-    final hidden = ref.watch(homeBalanceHiddenProvider);
     BigInt? total = failed > 0 ? null : BigInt.zero;
     for (final item in running) {
       final principal = item.principalKobo;
@@ -130,22 +144,28 @@ class HomeSavingsCard extends ConsumerWidget {
       });
 
     final theme = Theme.of(context);
-    return Column(
+    final summary = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: Semantics(
-                header: true,
-                child: Text('Your savings', style: theme.textTheme.titleMedium),
+        ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: _headerHeight),
+          child: Row(
+            children: [
+              Expanded(
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    'Your savings',
+                    style: theme.textTheme.titleMedium,
+                  ),
+                ),
               ),
-            ),
-            TextButton(
-              onPressed: () => onNavigate(AppRoutes.savingsHub),
-              child: const Text('See all'),
-            ),
-          ],
+              TextButton(
+                onPressed: () => onNavigate(AppRoutes.savingsHub),
+                child: const Text('See all'),
+              ),
+            ],
+          ),
         ),
         SurfaceCard(
           child: Column(
@@ -178,6 +198,7 @@ class HomeSavingsCard extends ConsumerWidget {
         ),
       ],
     );
+    return (child: summary, isSummary: true);
   }
 }
 
@@ -326,15 +347,23 @@ class _InviteCard extends StatelessWidget {
   }
 }
 
+/// Reserves the header row and the summary card. The handoff owns the
+/// loading announcement.
 class _SavingsSkeleton extends StatelessWidget {
   const _SavingsSkeleton();
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    label: 'Loading your savings',
-    liveRegion: true,
-    child: const ExcludeSemantics(
-      child: SurfaceCard(
+  Widget build(BuildContext context) => const Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      SizedBox(
+        height: _headerHeight,
+        child: Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: AppShimmerBlock(width: 110, height: 16),
+        ),
+      ),
+      SurfaceCard(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -356,6 +385,6 @@ class _SavingsSkeleton extends StatelessWidget {
           ],
         ),
       ),
-    ),
+    ],
   );
 }
