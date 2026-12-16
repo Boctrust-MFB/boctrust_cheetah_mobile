@@ -299,7 +299,10 @@ extension SavingsPlanScreens on FlowPageState {
         ? null
         : 'Target ${_planMoney(plan.target)}';
     final accent = _productAccent(plan.type);
+    // The reference raised card: review before other cards adopt it.
     return SurfaceCard(
+      decorativeEdge: true,
+      elevation: BocSurfaceElevation.card,
       onTap: () => go(
         AppRoutes.savingsPlanDetail,
         arguments: AppRouteArguments(entityId: plan.id),

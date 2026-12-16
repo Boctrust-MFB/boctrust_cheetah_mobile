@@ -59,7 +59,10 @@ class AppActionSheet extends StatelessWidget {
     return Material(
       key: const Key('app-action-sheet'),
       color: theme.cardColor,
-      borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+      // Rounded top, square bottom: one contour for the fill and the clip.
+      borderRadius: const BorderRadius.vertical(
+        top: Radius.circular(BocRadius.lg),
+      ),
       clipBehavior: Clip.antiAlias,
       child: ResponsiveContent(
         maxWidth: 560,
@@ -152,16 +155,18 @@ class AppActionSheetOption extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    // One radius for the edge and the ink.
+    final radius = BorderRadius.circular(BocRadius.md);
     return Material(
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: radius,
         child: Container(
           constraints: const BoxConstraints(minHeight: 72),
           decoration: BoxDecoration(
             border: Border.all(color: theme.dividerColor),
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: radius,
           ),
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           child: Row(

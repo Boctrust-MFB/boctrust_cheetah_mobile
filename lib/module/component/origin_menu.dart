@@ -167,6 +167,9 @@ class _BocOriginMenuButtonState<T> extends State<BocOriginMenuButton<T>>
 
   Widget _buildOverlay(BuildContext context, RawMenuOverlayInfo info) {
     final colors = context.bocColors;
+    final theme = Theme.of(context);
+    final highContrast = MediaQuery.highContrastOf(context);
+    final radius = BorderRadius.circular(BocRadius.sm);
     final rows = <Widget>[];
     for (final (index, item) in widget.items.indexed) {
       if (item.destructive && index > 0) {
@@ -204,18 +207,40 @@ class _BocOriginMenuButtonState<T> extends State<BocOriginMenuButton<T>>
               namesRoute: true,
               explicitChildNodes: true,
               label: MaterialLocalizations.of(context).popupMenuLabel,
-              child: Material(
-                color: Theme.of(context).colorScheme.surfaceContainer,
-                elevation: 3,
-                borderRadius: BorderRadius.circular(BocRadius.sm),
-                clipBehavior: Clip.antiAlias,
-                child: IntrinsicWidth(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.symmetric(vertical: BocSpace.xs),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: rows,
+              // The shadows sit outside the clip; the panel's fade and scale
+              // carry them, and their blur never changes.
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: radius,
+                  boxShadow: bocSurfaceShadows(
+                    BocSurfaceElevation.floating,
+                    brightness: theme.brightness,
+                    highContrast: highContrast,
+                  ),
+                ),
+                // One radius for the fill, edge, clip and ink.
+                child: Material(
+                  color: theme.colorScheme.surfaceContainer,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: radius,
+                    side: BorderSide(
+                      color: bocDecorativeEdge(
+                        brightness: theme.brightness,
+                        highContrast: highContrast,
+                      ),
+                    ),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: IntrinsicWidth(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.symmetric(
+                        vertical: BocSpace.xs,
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: rows,
+                      ),
                     ),
                   ),
                 ),

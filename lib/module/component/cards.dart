@@ -5,6 +5,8 @@ class SurfaceCard extends StatelessWidget {
     required this.child,
     this.padding = const EdgeInsets.all(16),
     this.onTap,
+    this.decorativeEdge = false,
+    this.elevation = BocSurfaceElevation.flat,
     super.key,
   });
 
@@ -12,23 +14,41 @@ class SurfaceCard extends StatelessWidget {
   final EdgeInsetsGeometry padding;
   final VoidCallback? onTap;
 
+  /// Draws the faint [bocDecorativeEdge] instead of the solid divider edge.
+  final bool decorativeEdge;
+
+  /// Shadows from [bocSurfaceShadows], painted outside the card's bounds.
+  final BocSurfaceElevation elevation;
+
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final highContrast = MediaQuery.highContrastOf(context);
+    // One radius for the fill, edge, shadow and ink.
+    final radius = BorderRadius.circular(BocRadius.md);
     final card = Container(
       padding: padding,
       decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Theme.of(context).dividerColor),
+        color: theme.cardColor,
+        borderRadius: radius,
+        border: Border.all(
+          color: decorativeEdge
+              ? bocDecorativeEdge(
+                  brightness: theme.brightness,
+                  highContrast: highContrast,
+                )
+              : theme.dividerColor,
+        ),
+        boxShadow: bocSurfaceShadows(
+          elevation,
+          brightness: theme.brightness,
+          highContrast: highContrast,
+        ),
       ),
       child: child,
     );
     if (onTap == null) return card;
-    return InkWell(
-      borderRadius: BorderRadius.circular(16),
-      onTap: onTap,
-      child: card,
-    );
+    return InkWell(borderRadius: radius, onTap: onTap, child: card);
   }
 }
 
