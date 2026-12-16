@@ -1023,6 +1023,7 @@ class _SavingsPlanWizardState extends ConsumerState<_SavingsPlanWizard> {
     final selected = _draft.customMaturityDate;
     final picked = await showDatePicker(
       context: context,
+      barrierColor: BocStagedFocus.barrierColor(BocModalEmphasis.routine),
       firstDate: firstDate,
       lastDate: lastDate,
       initialDate:
@@ -1758,6 +1759,9 @@ class _SavingsPlanWizardState extends ConsumerState<_SavingsPlanWizard> {
               final now = DateTime.now();
               final picked = await showDatePicker(
                 context: context,
+                barrierColor: BocStagedFocus.barrierColor(
+                  BocModalEmphasis.routine,
+                ),
                 firstDate: now,
                 lastDate: DateTime(now.year + 1, now.month, now.day),
                 initialDate: start ?? now,

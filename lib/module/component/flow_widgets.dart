@@ -92,6 +92,12 @@ class _BocSegmentedControlState<T> extends State<BocSegmentedControl<T>>
   @override
   void didUpdateWidget(BocSegmentedControl<T> oldWidget) {
     super.didUpdateWidget(oldWidget);
+    final sameSegments =
+        widget.segments.length == oldWidget.segments.length &&
+        [for (final s in widget.segments) s.value].toString() ==
+            [for (final s in oldWidget.segments) s.value].toString();
+    // A rebuild with nothing changed must not restart a glide in flight.
+    if (sameSegments && oldWidget.selected == widget.selected) return;
     final target = _selectedIndex.toDouble();
     if (target == _position.value && !_position.isAnimating) return;
     if (_reduceMotion ||
@@ -520,9 +526,13 @@ InlineSpan figureSlotSpan(
           maintainSize: true,
           maintainAnimation: true,
           maintainState: true,
-          child: Text(reserve, style: figures),
+          child: Text(
+            reserve,
+            style: figures,
+            textScaler: TextScaler.noScaling,
+          ),
         ),
-        Text(text, style: figures),
+        Text(text, style: figures, textScaler: TextScaler.noScaling),
       ],
     ),
   );

@@ -37,6 +37,7 @@ class SurfaceCard extends StatelessWidget {
         color: theme.cardColor,
         borderRadius: radius,
         border: Border.all(
+          width: decorativeEdge && highContrast ? 2 : 1,
           color: decorativeEdge
               ? bocDecorativeEdge(
                   brightness: theme.brightness,

@@ -224,6 +224,7 @@ class _BocOriginMenuButtonState<T> extends State<BocOriginMenuButton<T>>
                   shape: RoundedRectangleBorder(
                     borderRadius: radius,
                     side: BorderSide(
+                      width: highContrast ? 2 : 1,
                       color: bocDecorativeEdge(
                         brightness: theme.brightness,
                         highContrast: highContrast,
@@ -321,15 +322,18 @@ class _OriginMenuOverlayState extends State<_OriginMenuOverlay>
       math.max(padding.right, insets.right) + BocSpace.xs,
       math.max(padding.bottom, insets.bottom) + BocSpace.xs,
     );
-    return Flow(
-      delegate: _OriginMenuLayout(
-        anchor: widget.anchor,
-        safe: safe,
-        direction: Directionality.of(context),
-        animation: widget.animation,
-        closing: widget.closing,
+    // The old PopupRoute barrier blocked semantics beneath it; so does this.
+    return BlockSemantics(
+      child: Flow(
+        delegate: _OriginMenuLayout(
+          anchor: widget.anchor,
+          safe: safe,
+          direction: Directionality.of(context),
+          animation: widget.animation,
+          closing: widget.closing,
+        ),
+        children: [widget.child],
       ),
-      children: [widget.child],
     );
   }
 }
