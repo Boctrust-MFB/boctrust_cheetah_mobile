@@ -60,6 +60,7 @@ Future<void> openFreezeFlow(
 ) async {
   final confirmed = await showDialog<bool>(
     context: context,
+    barrierColor: BocStagedFocus.barrierColor(BocModalEmphasis.consequential),
     builder: (dialogContext) => AlertDialog(
       title: const Text('Freeze this account?'),
       content: const Text(
@@ -178,6 +179,7 @@ Future<String?> collectUnfreezeCode(
   String accountNumber,
 ) => AppActionSheet.show<String>(
   context: context,
+  emphasis: BocModalEmphasis.consequential,
   builder: (_) => UnfreezeCodeSheet(accountNumber: accountNumber),
 );
 

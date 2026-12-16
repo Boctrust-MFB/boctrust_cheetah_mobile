@@ -622,6 +622,7 @@ extension _AccountScreens on _AccountPageState {
     var autovalidateMode = AutovalidateMode.disabled;
     await showDialog<void>(
       context: context,
+      barrierColor: BocStagedFocus.barrierColor(BocModalEmphasis.consequential),
       builder: (dialogContext) => Consumer(
         builder: (dialogContext, modalRef, _) {
           final busy = modalRef.watch(changePasswordProvider).isLoading;
@@ -748,6 +749,7 @@ extension _AccountScreens on _AccountPageState {
     var autovalidateMode = AutovalidateMode.disabled;
     await showDialog<void>(
       context: context,
+      barrierColor: BocStagedFocus.barrierColor(BocModalEmphasis.consequential),
       builder: (dialogContext) => Consumer(
         builder: (dialogContext, modalRef, _) {
           final busy = modalRef.watch(changePinProvider).isLoading;
@@ -884,6 +886,7 @@ extension _AccountScreens on _AccountPageState {
     var channel = PhoneVerificationChannel.sms;
     await AppActionSheet.show<void>(
       context: context,
+      emphasis: BocModalEmphasis.consequential,
       builder: (sheetContext) => StatefulBuilder(
         builder: (sheetContext, setSheetState) => Consumer(
           builder: (context, modalRef, _) {
@@ -1052,6 +1055,7 @@ extension _AccountScreens on _AccountPageState {
     if (!mounted) return;
     final method = await AppActionSheet.show<SecurityCheckMethod>(
       context: context,
+      emphasis: BocModalEmphasis.consequential,
       builder: (sheetContext) => AppActionSheet(
         icon: IconsaxPlusLinear.shield_tick,
         title: 'Security check',
@@ -1094,6 +1098,7 @@ extension _AccountScreens on _AccountPageState {
     }
     await showDialog<void>(
       context: context,
+      barrierColor: BocStagedFocus.barrierColor(BocModalEmphasis.consequential),
       builder: (dialogContext) => Consumer(
         builder: (dialogContext, modalRef, _) {
           final busy = pin

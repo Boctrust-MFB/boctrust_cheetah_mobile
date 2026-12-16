@@ -36,8 +36,10 @@ class AppActionSheet extends StatelessWidget {
     required WidgetBuilder builder,
     bool isDismissible = true,
     bool enableDrag = true,
+    BocModalEmphasis emphasis = BocModalEmphasis.routine,
   }) => showModalBottomSheet<T>(
     context: context,
+    barrierColor: BocStagedFocus.barrierColor(emphasis),
     isScrollControlled: true,
     isDismissible: isDismissible,
     enableDrag: enableDrag,
@@ -204,9 +206,11 @@ abstract final class AppConfirmSheet {
     required String confirmLabel,
     String cancelLabel = 'Cancel',
     bool destructive = false,
+    BocModalEmphasis emphasis = BocModalEmphasis.routine,
   }) async {
     final confirmed = await showModalBottomSheet<bool>(
       context: context,
+      barrierColor: BocStagedFocus.barrierColor(emphasis),
       useSafeArea: true,
       isScrollControlled: true,
       builder: (sheetContext) {

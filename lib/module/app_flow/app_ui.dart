@@ -75,6 +75,7 @@ part '../component/profile_photo_viewer.dart';
 part '../component/api_state_widgets.dart';
 part '../component/shimmer_widgets.dart';
 part '../component/skeleton_handoff.dart';
+part '../component/staged_focus.dart';
 
 part '../component/private_route_gate.dart';
 

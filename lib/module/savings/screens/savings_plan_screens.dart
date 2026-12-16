@@ -678,6 +678,7 @@ extension SavingsPlanScreens on FlowPageState {
   Future<void> _deletePlan(SavingsPlan plan) async {
     final confirmed = await AppConfirmSheet.show(
       context,
+      emphasis: BocModalEmphasis.consequential,
       title: 'Delete plan?',
       message:
           'A plan can only be deleted when it has no money in it and no '
@@ -1042,6 +1043,7 @@ class _SavingsPlanWizardState extends ConsumerState<_SavingsPlanWizard> {
     final name = _draft.name.trim();
     return await showDialog<bool>(
           context: context,
+          barrierColor: BocStagedFocus.barrierColor(BocModalEmphasis.routine),
           builder: (dialog) => AlertDialog(
             title: const Text('Confirm opening transfer'),
             content: Column(
@@ -1085,6 +1087,7 @@ class _SavingsPlanWizardState extends ConsumerState<_SavingsPlanWizard> {
     ).hasMatch(message ?? '');
     await showDialog<void>(
       context: context,
+      barrierColor: BocStagedFocus.barrierColor(BocModalEmphasis.routine),
       builder: (dialog) => AlertDialog(
         title: Text(
           insufficient
