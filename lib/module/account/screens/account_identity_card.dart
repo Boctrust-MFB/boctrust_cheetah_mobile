@@ -39,7 +39,9 @@ class AccountIdentityCard extends StatelessWidget {
   final String? accountNumber;
 
   final String? bankName;
-  final VoidCallback? onCopy;
+
+  /// Resolves true only when the number reached the clipboard.
+  final Future<bool> Function()? onCopy;
 
   /// Called with the Share button's on-screen bounds, which iPad needs to
   /// anchor the share sheet.
@@ -141,13 +143,28 @@ class AccountIdentityCard extends StatelessWidget {
                       ),
                     ),
                     if (onCopy != null)
-                      IconButton(
-                        tooltip: 'Copy account number',
-                        onPressed: onCopy,
-                        icon: SvgPicture.asset(
-                          'assets/svg/copy.svg',
-                          width: 18,
-                          height: 18,
+                      IconTheme.merge(
+                        data: IconThemeData(color: colors.onNavy),
+                        child: BocCopyFeedback(
+                          onCopy: onCopy,
+                          builder: (_, onPressed, copied) => IconButton(
+                            tooltip: 'Copy account number',
+                            onPressed: onPressed,
+                            icon: BocAnimatedIcon(
+                              state: copied,
+                              child: copied
+                                  ? Icon(
+                                      IconsaxPlusLinear.tick_circle,
+                                      size: 18,
+                                      color: colors.onNavy,
+                                    )
+                                  : SvgPicture.asset(
+                                      'assets/svg/copy.svg',
+                                      width: 18,
+                                      height: 18,
+                                    ),
+                            ),
+                          ),
                         ),
                       ),
                   ],

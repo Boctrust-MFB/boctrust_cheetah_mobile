@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 import 'package:intl/intl.dart';
@@ -985,28 +984,28 @@ extension HomeScreenParts on FlowPageState {
           const SizedBox(height: 12),
           Align(
             alignment: Alignment.centerLeft,
-            child: TextButton.icon(
-              style: TextButton.styleFrom(minimumSize: const Size(0, 48)),
-              onPressed: !canCopy
-                  ? null
-                  : () async {
-                      final current = ref.read(userHomeProvider);
-                      final session = ref.read(authSessionProvider);
-                      if (session == null ||
-                          session.isExpired ||
-                          !current.isDone ||
-                          current.data?.dedicatedVirtualAccount != account) {
-                        return;
-                      }
-                      await Clipboard.setData(
-                        ClipboardData(text: accountNumber),
-                      );
-                      if (mounted && ref.read(authSessionProvider) == session) {
-                        showSuccessMessage('Account number copied.');
-                      }
-                    },
-              icon: const Icon(IconsaxPlusLinear.copy, size: 18),
-              label: const Text('Copy account number'),
+            child: IconTheme.merge(
+              data: IconThemeData(color: Theme.of(context).colorScheme.primary),
+              child: BocCopyFeedback(
+                onCopy: !canCopy
+                    ? null
+                    : () => copyFundingAccountNumber(account),
+                builder: (_, onPressed, copied) => TextButton.icon(
+                  style: TextButton.styleFrom(minimumSize: const Size(0, 48)),
+                  onPressed: onPressed,
+                  icon: BocAnimatedIcon(
+                    state: copied,
+                    size: 18,
+                    child: Icon(
+                      copied
+                          ? IconsaxPlusLinear.tick_circle
+                          : IconsaxPlusLinear.copy,
+                      size: 18,
+                    ),
+                  ),
+                  label: const Text('Copy account number'),
+                ),
+              ),
             ),
           ),
         ],

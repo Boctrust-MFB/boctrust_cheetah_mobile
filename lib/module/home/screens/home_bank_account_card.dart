@@ -24,7 +24,10 @@ class HomeBankAccountCard extends StatelessWidget {
   final ExistingBankAccount account;
   final bool balanceHidden, loading, stale;
   final VoidCallback onToggle;
-  final VoidCallback? onCopy, onOpen;
+
+  /// Resolves true only when the number reached the clipboard.
+  final Future<bool> Function()? onCopy;
+  final VoidCallback? onOpen;
 
   static const _mint = Color(0xFFA8F2D8);
   static const _muted = Color(0xFFD0E8E3);
@@ -155,15 +158,28 @@ class HomeBankAccountCard extends StatelessWidget {
                       ),
                     ),
                     if (copy != null)
-                      IconButton(
-                        tooltip: 'Copy account number',
-                        constraints: const BoxConstraints(
-                          minWidth: 48,
-                          minHeight: 48,
+                      IconTheme.merge(
+                        data: const IconThemeData(color: _mint),
+                        child: BocCopyFeedback(
+                          onCopy: copy,
+                          builder: (_, onPressed, copied) => IconButton(
+                            tooltip: 'Copy account number',
+                            constraints: const BoxConstraints(
+                              minWidth: 48,
+                              minHeight: 48,
+                            ),
+                            onPressed: onPressed,
+                            color: _mint,
+                            icon: BocAnimatedIcon(
+                              state: copied,
+                              child: Icon(
+                                copied
+                                    ? IconsaxPlusLinear.tick_circle
+                                    : IconsaxPlusLinear.copy,
+                              ),
+                            ),
+                          ),
                         ),
-                        onPressed: copy,
-                        color: _mint,
-                        icon: const Icon(IconsaxPlusLinear.copy),
                       ),
                   ],
                 ),

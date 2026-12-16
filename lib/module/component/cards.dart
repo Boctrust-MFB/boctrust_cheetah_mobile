@@ -87,7 +87,9 @@ class BalanceCard extends StatelessWidget {
 
   /// The funding bank, shown under [accountNumber] when supplied.
   final String? bankName;
-  final VoidCallback? onCopyAccountNumber;
+
+  /// Resolves true only when the number reached the clipboard.
+  final Future<bool> Function()? onCopyAccountNumber;
 
   /// The customer's current KYC tier, shown as a badge.
   final int? tier;
@@ -272,20 +274,38 @@ class BalanceCard extends StatelessWidget {
                           ),
                         ),
                         if (onCopyAccountNumber != null)
-                          IconButton(
-                            tooltip: 'Copy account number',
-                            onPressed: onCopyAccountNumber,
-                            constraints: const BoxConstraints(
-                              minWidth: 48,
-                              minHeight: 48,
-                            ),
-                            icon: SvgPicture.asset(
-                              'assets/svg/copy.svg',
-                              width: 18,
-                              height: 18,
-                              colorFilter: gold
-                                  ? ColorFilter.mode(accent, BlendMode.srcIn)
-                                  : null,
+                          IconTheme.merge(
+                            data: IconThemeData(color: accent),
+                            child: BocCopyFeedback(
+                              onCopy: onCopyAccountNumber,
+                              builder: (_, onPressed, copied) => IconButton(
+                                tooltip: 'Copy account number',
+                                onPressed: onPressed,
+                                constraints: const BoxConstraints(
+                                  minWidth: 48,
+                                  minHeight: 48,
+                                ),
+                                icon: BocAnimatedIcon(
+                                  state: copied,
+                                  child: copied
+                                      ? Icon(
+                                          IconsaxPlusLinear.tick_circle,
+                                          size: 18,
+                                          color: accent,
+                                        )
+                                      : SvgPicture.asset(
+                                          'assets/svg/copy.svg',
+                                          width: 18,
+                                          height: 18,
+                                          colorFilter: gold
+                                              ? ColorFilter.mode(
+                                                  accent,
+                                                  BlendMode.srcIn,
+                                                )
+                                              : null,
+                                        ),
+                                ),
+                              ),
                             ),
                           ),
                       ],
