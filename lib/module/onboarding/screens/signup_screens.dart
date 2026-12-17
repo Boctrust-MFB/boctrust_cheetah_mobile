@@ -28,7 +28,6 @@ class _VerifyMethodScreenState extends ConsumerState<VerifyMethodScreen> {
   final _identifierController = TextEditingController();
   final _identifierFocus = FocusNode();
   bool _byPhone = true;
-  PhoneVerificationChannel _channel = PhoneVerificationChannel.sms;
 
   @override
   void dispose() {
@@ -105,13 +104,6 @@ class _VerifyMethodScreenState extends ConsumerState<VerifyMethodScreen> {
                     ref.read(signupFlowProvider.notifier).clearFieldError(),
               ),
               if (emailError != null) AuthFieldError(emailError),
-              if (_byPhone) ...[
-                const SizedBox(height: 10),
-                PhoneChannelSelector(
-                  value: _channel,
-                  onChanged: (channel) => setState(() => _channel = channel),
-                ),
-              ],
               // The server's rate-limit message shows only while its wait runs.
               if (state.statusCode != 429 || wait > Duration.zero)
                 AuthStateMessage(state, emailInline: !_byPhone),
@@ -138,7 +130,10 @@ class _VerifyMethodScreenState extends ConsumerState<VerifyMethodScreen> {
             }
             final notifier = ref.read(signupFlowProvider.notifier);
             if (_byPhone) {
-              await notifier.startPhone(identifier, _channel);
+              await notifier.startPhone(
+                identifier,
+                PhoneVerificationChannel.sms,
+              );
             } else {
               await notifier.startEmail(identifier);
             }

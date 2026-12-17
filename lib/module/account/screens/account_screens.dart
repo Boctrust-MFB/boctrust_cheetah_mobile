@@ -883,7 +883,6 @@ extension _AccountScreens on _AccountPageState {
     _otpController.clear();
     _pinController.clear();
     _confirmPinController.clear();
-    var channel = PhoneVerificationChannel.sms;
     await AppActionSheet.show<void>(
       context: context,
       emphasis: BocModalEmphasis.consequential,
@@ -949,24 +948,6 @@ extension _AccountScreens on _AccountPageState {
                       label: 'Email or phone number',
                       controller: _identifierController,
                     ),
-                    const SizedBox(height: 12),
-                    DropdownButtonFormField<PhoneVerificationChannel>(
-                      initialValue: channel,
-                      decoration: const InputDecoration(
-                        labelText: 'Phone delivery channel',
-                      ),
-                      items: const [
-                        DropdownMenuItem(
-                          value: PhoneVerificationChannel.sms,
-                          child: Text('SMS'),
-                        ),
-                      ],
-                      onChanged: (value) {
-                        if (value != null) {
-                          setSheetState(() => channel = value);
-                        }
-                      },
-                    ),
                   ],
                   if (state.isError) ...[
                     const SizedBox(height: 12),
@@ -1028,7 +1009,9 @@ extension _AccountScreens on _AccountPageState {
                       }
                       await notifier.start(
                         identifier,
-                        channel: identifier.contains('@') ? null : channel,
+                        channel: identifier.contains('@')
+                            ? null
+                            : PhoneVerificationChannel.sms,
                       );
                     },
                   ),

@@ -32,7 +32,7 @@ extension ContactVerification on ConsumerState {
   }) async {
     if (!mounted) return false;
     ref.invalidate(identifierVerificationProvider);
-    var channel = PhoneVerificationChannel.sms;
+    const channel = PhoneVerificationChannel.sms;
     var keepOtpStepVisible = false;
     // When the last code was sent; Resend unlocks after a short cooldown even
     // if the code itself is still valid, so a lost code is not a long wait.
@@ -242,31 +242,6 @@ extension ContactVerification on ConsumerState {
                           controller: identifierController,
                           keyboardType: TextInputType.phone,
                           inputFormatters: [NigerianPhoneInputFormatter()],
-                        ),
-                        const SizedBox(height: 12),
-                        // While a code is sending the channel is locked:
-                        // dimmed like other disabled choices, with taps and
-                        // semantic actions blocked.
-                        IgnorePointer(
-                          ignoring: state.isLoading,
-                          child: Opacity(
-                            opacity: state.isLoading ? 0.62 : 1,
-                            child:
-                                BocSegmentedControl<PhoneVerificationChannel>(
-                                  segments: const [
-                                    (
-                                      value: PhoneVerificationChannel.sms,
-                                      label: 'SMS',
-                                    ),
-                                  ],
-                                  selected: channel,
-                                  // Keyboard activation skips IgnorePointer.
-                                  onChanged: (next) {
-                                    if (state.isLoading) return;
-                                    setSheetState(() => channel = next);
-                                  },
-                                ),
-                          ),
                         ),
                       ],
                       if (state.isError && emailError == null) ...[

@@ -9,7 +9,6 @@ import '../../../utils/utils.dart';
 import '../../../utils/validators.dart' as validators;
 import '../../app_flow/app_ui.dart';
 import '../../component/text_fields.dart';
-import '../model/auth_enums.dart';
 import '../model/auth_flow_models.dart';
 import '../model/remembered_biometric_profile.dart';
 import '../model/remembered_login_profile.dart';
@@ -275,7 +274,6 @@ class NewDeviceOtpScreen extends ConsumerStatefulWidget {
 
 class _NewDeviceOtpScreenState extends ConsumerState<NewDeviceOtpScreen> {
   final _otpController = TextEditingController();
-  PhoneVerificationChannel _channel = PhoneVerificationChannel.sms;
 
   @override
   void dispose() {
@@ -294,59 +292,44 @@ class _NewDeviceOtpScreenState extends ConsumerState<NewDeviceOtpScreen> {
   Widget build(BuildContext context) {
     final state = ref.watch(loginFlowProvider);
     final data = state.data;
-    final choosing = data?.stage == LoginFlowStage.choosingNewDeviceChannel;
     return AuthBackScope(
       onLeave: _cancelAttempt,
       builder: (context, onBack) => AuthPage(
-        title: choosing ? 'Verify this device' : 'Enter the device code',
-        subtitle: choosing
-            ? 'Choose where we should send the security code.'
-            : 'A 6-digit code was sent to ${data?.identifier ?? 'your account'}.',
+        title: 'Enter the device code',
+        subtitle:
+            'A 6-digit code was sent to ${data?.identifier ?? 'your account'}.',
         onBack: onBack,
         content: Column(
           children: [
-            if (choosing)
-              PhoneChannelSelector(
-                value: _channel,
-                onChanged: (channel) => setState(() => _channel = channel),
-              )
-            else ...[
-              PinInputField(
-                pinCtrl: _otpController,
-                isActive: !state.isLoading,
-              ),
-              const SizedBox(height: 10),
-              OtpExpiryLabel(expiresAt: data?.otpExpiresAt),
-              const SizedBox(height: 10),
-              TestOtpBanner(
-                flow: TestOtpFlow.newDeviceLogin,
-                controller: _otpController,
-              ),
-              const SizedBox(height: 12),
-              TextButton(
-                onPressed: state.isLoading
-                    ? null
-                    : ref.read(loginFlowProvider.notifier).resendNewDeviceOtp,
-                child: const Text('Resend code'),
-              ),
-            ],
+            PinInputField(pinCtrl: _otpController, isActive: !state.isLoading),
+            const SizedBox(height: 10),
+            OtpExpiryLabel(expiresAt: data?.otpExpiresAt),
+            const SizedBox(height: 10),
+            TestOtpBanner(
+              flow: TestOtpFlow.newDeviceLogin,
+              controller: _otpController,
+            ),
+            const SizedBox(height: 12),
+            TextButton(
+              onPressed: state.isLoading
+                  ? null
+                  : ref.read(loginFlowProvider.notifier).resendNewDeviceOtp,
+              child: const Text('Resend code'),
+            ),
             AuthStateMessage(state),
           ],
         ),
-        buttonLabel: choosing ? 'Send code' : 'Verify device',
+        buttonLabel: 'Verify device',
         isLoading: state.isLoading,
         onButtonPressed: () async {
           if (state.isLoading) return;
-          final notifier = ref.read(loginFlowProvider.notifier);
-          if (choosing) {
-            await notifier.chooseNewDeviceChannel(_channel);
-            return;
-          }
           if (validators.otp(_otpController.text) != null) {
             ResponseHandler.showInfo('Enter the 6-digit code.');
             return;
           }
-          await notifier.verifyNewDevice(_otpController.text);
+          await ref
+              .read(loginFlowProvider.notifier)
+              .verifyNewDevice(_otpController.text);
         },
       ),
     );

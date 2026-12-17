@@ -11,7 +11,6 @@ import '../../../app/preferences.dart';
 import '../../../app/services.dart';
 import '../../../app/theme.dart';
 import '../../app_flow/app_ui.dart';
-import '../model/auth_enums.dart';
 import '../provider/security_action_providers.dart';
 
 /// Publishes an auth destination. Leaving onboarding for any other auth
@@ -436,26 +435,6 @@ class AuthStateMessage extends StatelessWidget {
         textAlign: TextAlign.center,
         style: const TextStyle(color: BocColors.red, fontSize: 12),
       ),
-    );
-  }
-}
-
-class PhoneChannelSelector extends StatelessWidget {
-  const PhoneChannelSelector({
-    required this.value,
-    required this.onChanged,
-    super.key,
-  });
-
-  final PhoneVerificationChannel value;
-  final ValueChanged<PhoneVerificationChannel> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return BocSegmentedControl<PhoneVerificationChannel>(
-      segments: const [(value: PhoneVerificationChannel.sms, label: 'SMS')],
-      selected: value,
-      onChanged: onChanged,
     );
   }
 }

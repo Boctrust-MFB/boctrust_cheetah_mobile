@@ -112,20 +112,18 @@ class LoginFlowNotifier extends Notifier<NotifierState<LoginFlowData>> {
 
     if (response.errorCode == 'NEW_DEVICE_VERIFICATION_REQUIRED' &&
         !_retriedAfterApproval) {
-      if (context.identifierType == IdentifierType.phoneNumber) {
-        state = NotifierState.done(
-          context.copyWith(stage: LoginFlowStage.choosingNewDeviceChannel),
-          message: response.message,
-          statusCode: response.statusCode,
-        );
-        _openNewDeviceScreen();
-      } else {
-        await _requestNewDeviceOtp(
-          context.copyWith(stage: LoginFlowStage.requestingNewDeviceOtp),
-          failureContext: context.copyWith(stage: LoginFlowStage.idle),
-          clearPasswordOnFailure: true,
-        );
-      }
+      // SMS is the only phone channel, so the code is sent straight away.
+      await _requestNewDeviceOtp(
+        context.copyWith(
+          stage: LoginFlowStage.requestingNewDeviceOtp,
+          phoneVerificationChannel:
+              context.identifierType == IdentifierType.phoneNumber
+              ? PhoneVerificationChannel.sms
+              : null,
+        ),
+        failureContext: context.copyWith(stage: LoginFlowStage.idle),
+        clearPasswordOnFailure: true,
+      );
       return;
     }
 
@@ -143,22 +141,6 @@ class LoginFlowNotifier extends Notifier<NotifierState<LoginFlowData>> {
       return;
     }
     await _establishSession(dto, context);
-  }
-
-  Future<void> chooseNewDeviceChannel(PhoneVerificationChannel channel) async {
-    final context = state.data;
-    if (context == null ||
-        context.stage != LoginFlowStage.choosingNewDeviceChannel) {
-      _localError('A delivery channel cannot be selected from this step.');
-      return;
-    }
-    await _requestNewDeviceOtp(
-      context.copyWith(
-        stage: LoginFlowStage.requestingNewDeviceOtp,
-        phoneVerificationChannel: channel,
-      ),
-      failureContext: context,
-    );
   }
 
   Future<void> resendNewDeviceOtp() async {
