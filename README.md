@@ -26,8 +26,13 @@ tests are kept out of git on purpose (see [Repository rules](#repository-rules))
 
 ## Setup
 
-1. Install Flutter **3.44.6** (Dart **3.12.2**). For iOS, install Xcode
-   (26.6 is used locally) and a simulator. The app supports iOS **15.0+**.
+1. Install Flutter **3.44.6** (Dart **3.12.2**), the version CI pins; the
+   pubspec constraint is `^3.12.2`. Local development currently runs Flutter
+   **3.50.1** (Dart 3.14.0), which reports extra deprecation infos that 3.44.6
+   does not, such as the `package:flutter/material.dart` import. 3.50.1 is not
+   the CI version, and changing the SDK is a separate decision. For iOS,
+   install Xcode (26.6 is used locally) and a simulator. The app supports iOS
+   **15.0+**.
 2. Fetch packages and create a local environment file:
 
    ```sh
@@ -565,6 +570,19 @@ runs on pull requests and pushes to `main`:
 - **analyze:** `dart format --set-exit-if-changed lib` and `flutter analyze`.
 - **ios-build:** a simulator Debug build and an unsigned Release build, then
   checks that CocoaPods and native iOS Dojah have not come back.
+
+CI pins Flutter **3.44.6**. Local runs on 3.50.1 can show more analyzer infos
+than CI does; they are not a CI failure. To check locally before a pull
+request:
+
+```sh
+flutter pub get
+flutter analyze --no-pub
+dart format --output=none --set-exit-if-changed lib
+flutter test --no-pub
+```
+
+Tests are local-only (see Repository rules), so CI does not run them.
 
 ## Repository rules
 
