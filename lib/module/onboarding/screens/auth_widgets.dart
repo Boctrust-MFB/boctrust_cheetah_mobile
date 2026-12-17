@@ -453,10 +453,7 @@ class PhoneChannelSelector extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return BocSegmentedControl<PhoneVerificationChannel>(
-      segments: const [
-        (value: PhoneVerificationChannel.sms, label: 'SMS'),
-        (value: PhoneVerificationChannel.whatsapp, label: 'WhatsApp'),
-      ],
+      segments: const [(value: PhoneVerificationChannel.sms, label: 'SMS')],
       selected: value,
       onChanged: onChanged,
     );

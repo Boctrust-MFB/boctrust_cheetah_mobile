@@ -13,9 +13,9 @@ enum IdentifierType {
   };
 }
 
+// WhatsApp delivery is disabled; phone OTP requests must use SMS.
 enum PhoneVerificationChannel {
-  sms('sms'),
-  whatsapp('whatsapp');
+  sms('sms');
 
   const PhoneVerificationChannel(this.wireValue);
   final String wireValue;

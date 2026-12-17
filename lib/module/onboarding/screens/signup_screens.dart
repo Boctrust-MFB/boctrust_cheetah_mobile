@@ -78,7 +78,7 @@ class _VerifyMethodScreenState extends ConsumerState<VerifyMethodScreen> {
                 selected: _byPhone,
                 icon: IconsaxPlusLinear.call,
                 title: 'Phone number',
-                subtitle: 'Code sent via SMS or WhatsApp',
+                subtitle: 'Code sent via SMS',
                 onTap: () => _selectMethod(phone: true),
               ),
               const SizedBox(height: 12),

@@ -960,10 +960,6 @@ extension _AccountScreens on _AccountPageState {
                           value: PhoneVerificationChannel.sms,
                           child: Text('SMS'),
                         ),
-                        DropdownMenuItem(
-                          value: PhoneVerificationChannel.whatsapp,
-                          child: Text('WhatsApp'),
-                        ),
                       ],
                       onChanged: (value) {
                         if (value != null) {

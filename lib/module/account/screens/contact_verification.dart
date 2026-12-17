@@ -258,10 +258,6 @@ extension ContactVerification on ConsumerState {
                                       value: PhoneVerificationChannel.sms,
                                       label: 'SMS',
                                     ),
-                                    (
-                                      value: PhoneVerificationChannel.whatsapp,
-                                      label: 'WhatsApp',
-                                    ),
                                   ],
                                   selected: channel,
                                   // Keyboard activation skips IgnorePointer.
