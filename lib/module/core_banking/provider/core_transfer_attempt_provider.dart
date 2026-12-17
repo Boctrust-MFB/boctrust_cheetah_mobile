@@ -2,6 +2,7 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/feature_capability.dart';
+import '../../../app/security/security_access_controller.dart';
 import '../../../app/services.dart';
 import '../../onboarding/provider/auth_session_provider.dart';
 import '../../onboarding/provider/test_otp_provider.dart';
@@ -83,9 +84,15 @@ class CoreTransferAttempt extends Equatable {
     this.checking = false,
     this.checkError,
     this.identity,
+    this.permissions = const {},
   });
 
   final int id;
+
+  /// Every security permission this transfer needs: the money path
+  /// (BOCTRUST or interbank) and the flow it was started from. Each step
+  /// re-checks them, so switching one off mid-flow stops the next request.
+  final Set<String> permissions;
 
   /// A [BoctrustTransferDraft] or [InterbankTransferDraft], exactly as
   /// reviewed.
@@ -155,6 +162,7 @@ class CoreTransferAttempt extends Equatable {
     initiation: initiation ?? this.initiation,
     outcome: outcome,
     identity: identity ?? this.identity,
+    permissions: permissions,
   );
 
   CoreTransferAttempt _checked({
@@ -171,6 +179,7 @@ class CoreTransferAttempt extends Equatable {
     checking: checking,
     checkError: checkError,
     identity: identity,
+    permissions: permissions,
   );
 
   /// This attempt with [status] as its live result.
@@ -188,6 +197,7 @@ class CoreTransferAttempt extends Equatable {
     checking,
     checkError,
     identity,
+    permissions,
   ];
 }
 
@@ -259,13 +269,23 @@ class CoreTransferAttemptNotifier extends Notifier<CoreTransferAttemptState> {
 
   /// Reserves a new attempt for [draft] before initiating. Null when
   /// transfers are not authorized yet or another attempt is open.
-  int? beginReview(Object draft) {
+  ///
+  /// [flowPermission] is the permission of the flow the customer started
+  /// from (for example `transfers.beneficiary`); the draft adds its money
+  /// path's own.
+  int? beginReview(Object draft, {String? flowPermission}) {
     if (!ref.read(transferAuthorizationReadyProvider)) return null;
     if (state.current != null) return null;
     final attempt = CoreTransferAttempt(
       id: ++_nextId,
       draft: draft,
       phase: CoreTransferPhase.initiating,
+      permissions: {
+        draft is InterbankTransferDraft
+            ? 'transfers.interbank'
+            : 'transfers.boctrust',
+        ?flowPermission,
+      },
     );
     _set(current: attempt);
     return attempt.id;
@@ -297,10 +317,20 @@ class CoreTransferAttemptNotifier extends Notifier<CoreTransferAttemptState> {
 
   /// Asks Core to record the reviewed transfer and say which checks finalize
   /// needs. A failure here moved no money.
+  /// Whether the security policy still allows every permission [attempt]
+  /// needs. Checked before each request the attempt sends.
+  bool _flowAllowed(CoreTransferAttempt attempt) {
+    final access = ref.read(securityAccessProvider);
+    return attempt.permissions.every(access.allows);
+  }
+
   Future<void> initiate(int id) async {
     final current = _open(id, CoreTransferPhase.initiating);
     if (current == null || !ref.read(transferAuthorizationReadyProvider)) {
       return;
+    }
+    if (!_flowAllowed(current)) {
+      return _settle(current, CoreRejection.featureUnavailable);
     }
     final generation = _generation;
     // Core debits Boc Flex whatever the app shows, so a fresh read decides
@@ -394,6 +424,10 @@ class CoreTransferAttemptNotifier extends Notifier<CoreTransferAttemptState> {
     final current = _open(id, waiting);
     final initiation = current?.initiation;
     if (current == null || initiation == null) return const CheckStopped();
+    if (!_flowAllowed(current)) {
+      _settle(current, CoreRejection.featureUnavailable);
+      return const CheckStopped();
+    }
     if (initiation.isExpiredAt(DateTime.now())) {
       _settle(current, CoreRejection.initiationExpired);
       return const CheckStopped();
@@ -475,6 +509,10 @@ class CoreTransferAttemptNotifier extends Notifier<CoreTransferAttemptState> {
     final initiation = current?.initiation;
     if (current == null || initiation == null) {
       return const CheckRetry('Verify your PIN first.');
+    }
+    if (!_flowAllowed(current)) {
+      _settle(current, CoreRejection.featureUnavailable);
+      return const CheckStopped();
     }
     if (_resending) return const CheckRetry('A new code is on its way.');
     _resending = true;
@@ -684,6 +722,10 @@ class CoreTransferAttemptNotifier extends Notifier<CoreTransferAttemptState> {
         initiation == null ||
         !ref.read(transferAuthorizationReadyProvider)) {
       return;
+    }
+    // Switched off since the PIN or OTP: finalize is never sent.
+    if (!_flowAllowed(current)) {
+      return _settle(current, CoreRejection.featureUnavailable);
     }
     if (initiation.isExpiredAt(DateTime.now())) {
       return _settle(current, CoreRejection.initiationExpired);

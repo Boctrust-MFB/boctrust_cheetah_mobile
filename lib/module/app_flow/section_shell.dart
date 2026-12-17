@@ -86,13 +86,18 @@ class _SectionShellState extends ConsumerState<SectionShell> {
     });
   }
 
-  Widget _hub(AppSection section) => switch (section) {
-    AppSection.home => const HomeScreen(),
-    AppSection.save => const SaveHubScreen(),
-    AppSection.send => const SendScreen.hub(),
-    AppSection.payments => const PaymentsScreen.hub(),
-    AppSection.account => const AccountScreen.account(),
-  };
+  /// Each hub, retained or not, sits behind its section's permission, so
+  /// a tab switch cannot reach what the route gate would refuse.
+  Widget _hub(AppSection section) => FeatureRouteGate(
+    permission: routePermissions[appRouteForSection(section)],
+    child: switch (section) {
+      AppSection.home => const HomeScreen(),
+      AppSection.save => const SaveHubScreen(),
+      AppSection.send => const SendScreen.hub(),
+      AppSection.payments => const PaymentsScreen.hub(),
+      AppSection.account => const AccountScreen.account(),
+    },
+  );
 
   @override
   Widget build(BuildContext context) {

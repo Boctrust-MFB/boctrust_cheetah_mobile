@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import '../../../app/security/security_gates.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
@@ -1500,9 +1501,11 @@ extension KycScreens on KycScreenState {
   /// Opens a capture screen and releases the submit button's busy state now
   /// that the screen covers it, so the form is usable again on return.
   Future<T?> _pushKycCapture<T>(Widget screen) {
-    final closed = Navigator.of(
-      context,
-    ).push<T>(MaterialPageRoute(builder: (_) => screen));
+    final closed = Navigator.of(context).push<T>(
+      MaterialPageRoute(
+        builder: (_) => FeatureRouteGate(permission: 'kyc', child: screen),
+      ),
+    );
     _setLaunchingKycCapture(false);
     return closed;
   }

@@ -9,6 +9,7 @@ import 'app/auth_flow_listener.dart';
 import 'app/inactivity_guard.dart';
 import 'app/navigators.dart';
 import 'app/preferences.dart';
+import 'app/security/security_gates.dart';
 import 'app/theme.dart';
 import 'app/theme_controller.dart';
 import 'app/tap_haptics.dart';
@@ -116,11 +117,14 @@ class _CheetahMaterialApp extends ConsumerWidget {
           // Keep debug sessions open during development. Profile and release
           // builds retain the normal inactivity warning and sign-out. A
           // required update covers every route; the guard keeps running.
+          // Security first: while it blocks, no route exists beneath it.
           child: TapHaptics(
-            child: UpdateGate(
-              child: ShorebirdPatchScope(
-                child: ShorebirdPatchBanner(
-                  child: kDebugMode ? child! : InactivityGuard(child: child!),
+            child: SecurityRootGate(
+              child: UpdateGate(
+                child: ShorebirdPatchScope(
+                  child: ShorebirdPatchBanner(
+                    child: kDebugMode ? child! : InactivityGuard(child: child!),
+                  ),
                 ),
               ),
             ),

@@ -6,6 +6,7 @@ import '../module/onboarding/provider/auth_session_provider.dart';
 import 'error_reporting.dart';
 import 'interceptors.dart';
 import 'network.dart';
+import 'security/security_access_controller.dart';
 import 'services.dart';
 import 'session_expiry_coordinator.dart';
 
@@ -29,6 +30,8 @@ final coreDioProvider = Provider<Dio?>((ref) {
       isPublicOperation: (_, _) => false,
       expireSessionOnRemote401: false,
     ),
+    backend: ApiBackend.core,
+    allows: (permission) => ref.read(securityAccessProvider).allows(permission),
   );
 });
 

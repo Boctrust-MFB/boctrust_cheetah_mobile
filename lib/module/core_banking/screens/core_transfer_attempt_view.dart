@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/feature_capability.dart';
+import '../../../app/security/security_catalog.dart';
 import '../../../app/theme.dart';
 import '../../app_flow/app_ui.dart';
 import '../model/beneficiary_models.dart';
@@ -43,7 +44,11 @@ Future<void> authorizeStagedTransfer(
   // Held directly: the screen, and its `ref`, may be gone by the time a
   // reply arrives.
   final notifier = ref.read(coreTransferAttemptProvider.notifier);
-  final id = notifier.beginReview(draft);
+  // The route the customer started from names the flow's own permission.
+  final id = notifier.beginReview(
+    draft,
+    flowPermission: routePermissions[ModalRoute.of(context)?.settings.name],
+  );
   if (id == null) {
     if (!ref.read(transferAuthorizationReadyProvider)) {
       ScaffoldMessenger.of(context).showSnackBar(

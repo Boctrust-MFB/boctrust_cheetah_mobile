@@ -127,46 +127,62 @@ Firebase project. Staging and production share it; `ENV` and
 
 ### Remote Config parameters
 
-Defined in [`lib/app/update/update_policy_service.dart`](lib/app/update/update_policy_service.dart).
+Set up in [`lib/app/firebase_remote_config_service.dart`](lib/app/firebase_remote_config_service.dart).
 Fetch timeout 10 s, minimum fetch interval 1 h. Real-time updates are
-activated as they arrive, so open apps react without a restart. Use the
-default value only (no conditions).
+activated as they arrive, so open apps react without a restart.
 
 | Key | Type | In-app default | What it controls |
 | --- | --- | --- | --- |
 | `app_update_policy_v1` | JSON | `{"android":{"enabled":false},"ios":{"enabled":false}}` | Store update prompts and the required-update gate. See [Store updates](#store-updates). |
 | `scan_to_pay_promo_enabled` | Boolean | `false` | Features Scan to Pay to signed-in users. Each user sees it until they have used Scan to Pay 6 times (counted per user on the device). |
-| `store_review_login_v1` | JSON | `{"android":{"enabled":false},"ios":{"enabled":false}}` | Lets the store review account sign in without the new-device OTP. See [Store review login](#store-review-login). |
+| `app_security_policy_v1` | JSON | `{}` (no policy: the app stays closed) | Whole-app lockdown, the money-movement switch and each feature's status. See [Feature flags](#feature-flags). |
+| `sec_restricted_*`, `sec_pilot__*` | Boolean | `false` | Per-customer restriction and pilot lists, resolved by Firebase conditions. See [Feature flags](#feature-flags). |
 
-If Remote Config can't be reached, the last activated values (or the defaults)
-apply, so updates stay off, the promo stays hidden and the review login stays
-off.
+If Remote Config can't be reached, the last activated values apply. Updates
+stay off and the promo stays hidden. The security policy is the exception: it
+**fails closed**, so a phone that has never fetched a valid policy, or whose
+policy is more than 12 hours old without a successful fetch, cannot open the
+app.
 
-#### Store review login
+`store_review_login_v1` is no longer read: the app always sends its own
+device token at sign-in.
 
-Store reviewers sign in on phones the backend has never seen, which would send
-them to the new-device OTP. While a platform entry is enabled, signing in with
-its `identifier` sends its `deviceToken` instead of the phone's own device
-token, so the backend treats the reviewer as a known device. Every other
-account keeps the phone's own token.
+### Feature flags
 
-```json
-{
-  "ios": { "enabled": true, "identifier": "<review account phone or email>", "deviceToken": "<token of a device already trusted for that account>" },
-  "android": { "enabled": false }
-}
-```
+The app gates every route, bottom-navigation tab, capability and API request
+on a remote policy, so features can be switched off without a release.
 
-- An entry is used only when `enabled` is `true`, `identifier` matches the
-  sign-in identifier after normalising, and `deviceToken` has at least 8
-  characters. Anything else means the phone's own token.
-- The app fetches the value at sign-in (4-second timeout), falling back to the
-  last activated value.
-- The app makes a random device token per install and never shows it, so
-  the trusted token comes from the backend team. Steps are in the private
-  release runbook.
-- Switch the entry off (`enabled: false`) as soon as review ends. While it is
-  on, anyone with the review account's password skips the new-device OTP.
+- **Statuses.** Each feature in `app_security_policy_v1` is `live`, `pilot`
+  (only listed customers), `off`, `unavailable` (not built for production)
+  or `comingSoon`. A feature that is missing or has an unknown status is off.
+  Switching off a parent (for example `transfers`) switches off everything
+  under it.
+- **Global switches.** `appEnabled: false` locks the whole app and signs
+  customers out. `moneyMovementEnabled: false` refuses every debit (transfers,
+  bills, airtime, data, savings deposits and withdrawals) while balances,
+  history, transfer status and account freeze keep working.
+- **Per-customer lists.** After sign-in the app sends Firebase the customer's
+  user ID and SHA-256 hashes of their email and phone as custom signals.
+  Firebase conditions on those signals put a customer on the global list
+  (signed out), the money-movement list, or a single feature's list. Raw
+  emails and phone numbers never go into Remote Config.
+- **Where it is enforced.** Routes and tabs show "This isn't available right
+  now", capability checks report the feature unavailable, and a request for a
+  refused or unregistered operation is stopped on the phone before it is
+  sent ([`lib/app/security/`](lib/app/security/)).
+- **Limit.** This is enforced by the app only. It does not stop a modified
+  app or direct API calls; server-side enforcement is planned.
+
+**Before releasing a build with these gates, publish the security policy to
+the `boctrust` Firebase project.** Without it the app does not open, in
+staging or production. The template, the operator steps and the hash tool
+(`dart run tool/restriction_identity.dart <email|phone>`) are covered in the
+private security runbook.
+
+A new route, capability or endpoint stays blocked until it is mapped in
+[`security_catalog.dart`](lib/app/security/security_catalog.dart) or
+[`security_operations.dart`](lib/app/security/security_operations.dart) and
+its status is published.
 
 ### Cloud Messaging
 
@@ -396,7 +412,8 @@ before closing the app.
 capability available only when **every** endpoint it needs is listed in
 `capabilityRequirements`, its backend is configured (`CORE_BASE_URL` for Core),
 and it is not staging-only or coming soon. A capability missing from the map
-is unavailable. No capability is currently staging-only.
+is unavailable. A ready capability is also refused when the security policy
+refuses its permission (see [Feature flags](#feature-flags)). No capability is currently staging-only.
 
 | State | Capabilities |
 | --- | --- |
@@ -422,8 +439,8 @@ is unavailable. No capability is currently staging-only.
   weekly.
 - **Logout and expiry** open Login once. Whoever ends the session sends the
   user there; gated screens on the stack do not redirect again.
-- The store review account can skip the new-device OTP while
-  [Store review login](#store-review-login) is on.
+- After sign-in, no private screen opens until the security policy has been
+  fetched for that customer. See [Feature flags](#feature-flags).
 
 ### Home
 
@@ -561,6 +578,7 @@ logs off the device.
 - **Production release builds** (`ENV=prod` + release mode) log metadata only:
   method, URL, status, duration, error type and request ID. Bodies, headers,
   queries and messages are dropped.
+- **Signed upload URLs** are logged as their host only, in every environment.
 - **Always redacted, in every environment:** `auth_token`, `partner_id`, the
   Smile config and callback URL, `accountNumber`, `identityNumber`,
   `documentNumber`, and raw SDK results (`_alwaysRedactedKeyParts` in

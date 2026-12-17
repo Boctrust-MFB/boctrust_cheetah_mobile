@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../app/auth_navigation_provider.dart';
 import '../../../app/preferences.dart';
 import '../../../app/route_arguments.dart';
+import '../../../app/security/security_access_controller.dart';
 import '../../../app/services.dart';
 import '../../../helper/device_identity_service.dart';
 import '../../../helper/fcm_service.dart';
@@ -139,6 +140,12 @@ class SignupFlowNotifier extends Notifier<NotifierState<SignupFlowData>> {
     }
     if (_requestInFlight || state.isLoading) return;
     if (!ref.read(signupCooldownProvider.notifier).canResend) return;
+    // Shared OTP endpoint: new-device login being on must not resend a
+    // signup code.
+    if (!ref.read(securityAccessProvider).allows('auth.signup.otp')) {
+      state = NotifierState.error(securityDeniedMessage, data: context);
+      return;
+    }
     _requestInFlight = true;
     state = NotifierState.loading(data: context);
     final request = context.identifierType == IdentifierType.phoneNumber

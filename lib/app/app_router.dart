@@ -5,6 +5,8 @@ import '../module/app_flow/app_ui.dart';
 import 'error_reporting.dart';
 import 'route_arguments.dart';
 import 'route_message_scope.dart';
+import 'security/security_catalog.dart';
+import 'security/security_gates.dart';
 
 class AppRoutes {
   const AppRoutes._();
@@ -216,9 +218,16 @@ class AppRouter {
         arguments: arguments,
         child: definition.pageBuilder(),
       );
-      return AppRoutes.privateRoutes.contains(name)
+      // The security permission is checked before the session/PIN gate,
+      // and before the page is built. An unmapped route is denied.
+      final gated = AppRoutes.privateRoutes.contains(name)
           ? PrivateRouteGate(routeName: name, child: screen)
           : screen;
+      // A hub route opens the tab shell, which gates each hub itself; gating
+      // the whole shell on Home would strand a customer with Home off.
+      return securityShellRoutes.contains(name) || sectionForRoute(name) != null
+          ? gated
+          : FeatureRouteGate(permission: routePermissions[name], child: gated);
     }
 
     if (name != Navigator.defaultRouteName) {

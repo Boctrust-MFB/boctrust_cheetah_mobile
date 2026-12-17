@@ -4,9 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/auth_navigation_provider.dart';
 import '../../../app/services.dart';
+import '../../account/model/user_profile_model.dart';
 import '../../account/provider/user_providers.dart';
 import '../../home/provider/home_provider.dart';
 import '../model/auth_flow_models.dart';
+import '../model/auth_session.dart';
 import 'auth_session_provider.dart';
 import 'fcm_token_provider.dart';
 import 'remembered_login_provider.dart';
@@ -19,6 +21,9 @@ final postLoginBootstrapProvider =
 
 class PostLoginBootstrapNotifier
     extends Notifier<NotifierState<PostLoginBootstrapData>> {
+  AuthSession? _session;
+  UserOwnProfileData? _profile;
+
   @override
   NotifierState<PostLoginBootstrapData> build() =>
       const NotifierState.idle(data: PostLoginBootstrapData());
@@ -58,9 +63,23 @@ class PostLoginBootstrapNotifier
       statusCode: profileState.statusCode,
       meta: profileState.meta,
     );
-    // Profile is the only blocking bootstrap request. Tier, Home, and FCM
-    // hydrate independently so a slow or failing one cannot hold the user on
-    // the bootstrap screen.
+    _session = session;
+    _profile = profile;
+    return profile.isCreatedPin
+        ? AuthDestination.home
+        : AuthDestination.createFirstPin;
+  }
+
+  /// Starts the rest of the private bootstrap. Called only once the
+  /// customer's restriction lists have resolved, so a restricted customer's
+  /// home and tier never load and their login is never remembered.
+  ///
+  /// Tier, Home, and FCM hydrate independently so a slow or failing one
+  /// cannot hold the user on the bootstrap screen.
+  void hydrate() {
+    final session = _session;
+    final profile = _profile;
+    if (profile == null) return;
     unawaited(ref.read(userTierProvider.notifier).load());
     unawaited(ref.read(userHomeProvider.notifier).load());
     unawaited(ref.read(fcmTokenProvider.notifier).registerAfterBootstrap());
@@ -71,8 +90,5 @@ class PostLoginBootstrapNotifier
             .saveForSession(session, profile),
       );
     }
-    return profile.isCreatedPin
-        ? AuthDestination.home
-        : AuthDestination.createFirstPin;
   }
 }

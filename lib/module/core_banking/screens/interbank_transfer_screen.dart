@@ -215,11 +215,7 @@ class _InterbankTransferFlowState extends ConsumerState<InterbankTransferFlow> {
     }
     final own = {
       ..._ownNumbers,
-      ?ref
-          .read(userHomeProvider)
-          .data
-          ?.dedicatedVirtualAccount
-          ?.accountNumber,
+      ?ref.read(userHomeProvider).data?.dedicatedVirtualAccount?.accountNumber,
     };
     if (own.contains(copied)) return;
     _account.text = copied;

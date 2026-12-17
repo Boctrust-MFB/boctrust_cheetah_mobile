@@ -13,6 +13,8 @@ import 'package:intl/intl.dart' show DateFormat;
 import '../../app/app_router.dart';
 import '../../app/feature_capability.dart';
 import '../../app/response_handler.dart';
+import '../../app/security/security_catalog.dart';
+import '../../app/security/security_gates.dart';
 import '../../app/services.dart';
 import '../../app/theme.dart';
 import '../../app/theme_controller.dart';

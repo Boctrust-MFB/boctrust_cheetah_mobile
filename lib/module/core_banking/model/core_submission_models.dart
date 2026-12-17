@@ -149,6 +149,9 @@ enum CoreRejection {
   sourcePaused('Transfers paused while Boc Flex is frozen'),
   billSourcePaused('Payments paused while Boc Flex is frozen'),
   sourceUnconfirmed('We could not confirm your Boc Flex status. Try again.'),
+
+  /// Switched off by the security policy before this step was sent.
+  featureUnavailable("This transfer isn't available right now."),
   other('This request was declined.');
 
   const CoreRejection(this.message);

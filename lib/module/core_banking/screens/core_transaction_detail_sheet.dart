@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../app/security/security_gates.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 import 'package:intl/intl.dart';
 
@@ -84,9 +85,12 @@ Future<void> showCoreTransactionDetailSheet(
                   Navigator.of(sheet).pop();
                   navigator.push(
                     MaterialPageRoute<void>(
-                      builder: (_) => CoreReceiptScreen(
-                        row: row,
-                        accountNumber: accountNumber,
+                      builder: (_) => FeatureRouteGate(
+                        permission: 'activity.receipts.view',
+                        child: CoreReceiptScreen(
+                          row: row,
+                          accountNumber: accountNumber,
+                        ),
                       ),
                     ),
                   );
