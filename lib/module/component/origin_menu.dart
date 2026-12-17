@@ -22,7 +22,7 @@ class BocOriginMenuButton<T> extends StatefulWidget {
   final List<({T value, String label, bool destructive})> items;
   final ValueChanged<T> onSelected;
 
-  /// Defaults to the platform's "more" glyph.
+  /// Defaults to the Iconsax overflow glyph.
   final Widget? icon;
 
   @override
@@ -266,7 +266,7 @@ class _BocOriginMenuButtonState<T> extends State<BocOriginMenuButton<T>>
       child: IconButton(
         focusNode: _triggerFocus,
         tooltip: widget.tooltip,
-        icon: widget.icon ?? Icon(Icons.adaptive.more),
+        icon: widget.icon ?? const Icon(IconsaxPlusLinear.more),
         onPressed: _toggle,
       ),
     );
