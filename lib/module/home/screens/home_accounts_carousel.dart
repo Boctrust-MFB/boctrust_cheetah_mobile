@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
@@ -88,11 +90,18 @@ class _HomeAccountsCarouselState extends State<HomeAccountsCarousel>
     if (!_controller.hasClients || index < 0 || index >= widget.pages.length) {
       return;
     }
+    final position = _controller.position;
+    if (!position.hasContentDimensions) return;
+    // Page targets past maxScrollExtent overshoot and spring back.
+    final target = math.min(
+      index * position.viewportDimension * _fraction,
+      position.maxScrollExtent,
+    );
     if (MediaQuery.disableAnimationsOf(context)) {
-      _controller.jumpToPage(index);
+      _controller.jumpTo(target);
     } else {
-      _controller.animateToPage(
-        index,
+      _controller.animateTo(
+        target,
         duration: const Duration(milliseconds: 200),
         curve: Curves.easeOut,
       );
@@ -103,9 +112,12 @@ class _HomeAccountsCarouselState extends State<HomeAccountsCarousel>
     excluding: page.id != _selectedId,
     child: ExcludeSemantics(
       excluding: page.id != _selectedId,
-      child: KeyedSubtree(
-        key: ValueKey('home-account-page:${page.id}'),
-        child: page.child,
+      child: IgnorePointer(
+        ignoring: page.id != _selectedId,
+        child: KeyedSubtree(
+          key: ValueKey('home-account-page:${page.id}'),
+          child: page.child,
+        ),
       ),
     ),
   );
