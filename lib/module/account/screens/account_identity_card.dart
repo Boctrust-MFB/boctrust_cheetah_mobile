@@ -39,7 +39,9 @@ class AccountIdentityCard extends StatelessWidget {
   final String? accountNumber;
 
   final String? bankName;
-  final VoidCallback? onCopy;
+
+  /// Resolves true only when the number reached the clipboard.
+  final Future<bool> Function()? onCopy;
 
   /// Called with the Share button's on-screen bounds, which iPad needs to
   /// anchor the share sheet.
@@ -66,6 +68,7 @@ class AccountIdentityCard extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         onTap: onOpenProfile,
         child: NavyCardBackground(
+          goldTreatment: tier == 3,
           padding: const EdgeInsets.all(BocSpace.md),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -105,7 +108,11 @@ class AccountIdentityCard extends StatelessWidget {
                   ),
                   if (tier != null) ...[
                     const SizedBox(width: BocSpace.xs),
-                    _TierPill(tier: tier, verified: verified),
+                    BocTierPill(
+                      tier: tier,
+                      verified: verified,
+                      goldTreatment: tier == 3,
+                    ),
                   ] else if (loading) ...[
                     const SizedBox(width: BocSpace.xs),
                     SizedBox.square(
@@ -136,13 +143,28 @@ class AccountIdentityCard extends StatelessWidget {
                       ),
                     ),
                     if (onCopy != null)
-                      IconButton(
-                        tooltip: 'Copy account number',
-                        onPressed: onCopy,
-                        icon: SvgPicture.asset(
-                          'assets/svg/copy.svg',
-                          width: 18,
-                          height: 18,
+                      IconTheme.merge(
+                        data: IconThemeData(color: colors.onNavy),
+                        child: BocCopyFeedback(
+                          onCopy: onCopy,
+                          builder: (_, onPressed, copied) => IconButton(
+                            tooltip: 'Copy account number',
+                            onPressed: onPressed,
+                            icon: BocAnimatedIcon(
+                              state: copied,
+                              child: copied
+                                  ? Icon(
+                                      IconsaxPlusLinear.tick_circle,
+                                      size: 18,
+                                      color: colors.onNavy,
+                                    )
+                                  : SvgPicture.asset(
+                                      'assets/svg/copy.svg',
+                                      width: 18,
+                                      height: 18,
+                                    ),
+                            ),
+                          ),
                         ),
                       ),
                   ],
@@ -182,55 +204,6 @@ class AccountIdentityCard extends StatelessWidget {
               ],
             ],
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _TierPill extends StatelessWidget {
-  const _TierPill({required this.tier, required this.verified});
-
-  final int tier;
-  final bool verified;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.bocColors;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: colors.onNavy.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(BocRadius.sm),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: BocSpace.xs,
-          vertical: BocSpace.xxs,
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // "Tier N" beside it already names the tier.
-            ExcludeSemantics(
-              child: BocTierBadge(tier: tier, isActive: true, size: 16),
-            ),
-            const SizedBox(width: BocSpace.xxs),
-            Text(
-              'Tier $tier',
-              style: Theme.of(
-                context,
-              ).textTheme.labelMedium?.copyWith(color: BocColors.goldLight),
-            ),
-            if (verified) ...[
-              const SizedBox(width: BocSpace.xxs),
-              const Icon(
-                IconsaxPlusLinear.tick_circle,
-                size: 14,
-                color: BocColors.goldLight,
-                semanticLabel: 'Verified',
-              ),
-            ],
-          ],
         ),
       ),
     );

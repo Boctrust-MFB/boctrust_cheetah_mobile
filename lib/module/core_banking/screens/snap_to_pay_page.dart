@@ -833,6 +833,7 @@ class _SnapToPayPageState extends ConsumerState<SnapToPayPage>
             icon: _torch ? IconsaxPlusBold.flash_1 : IconsaxPlusLinear.flash_1,
             tooltip: _torch ? 'Turn torch off' : 'Turn torch on',
             active: _torch,
+            iconState: _torch,
             onPressed: live ? _toggleTorch : null,
           ),
           const SizedBox(width: BocSpace.xs),

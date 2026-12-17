@@ -115,7 +115,6 @@ class LoginAttemptResult extends Equatable {
 enum LoginFlowStage {
   idle,
   submitting,
-  choosingNewDeviceChannel,
   requestingNewDeviceOtp,
   awaitingNewDeviceOtp,
   verifyingNewDevice,

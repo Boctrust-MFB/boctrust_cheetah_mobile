@@ -409,6 +409,9 @@ class _CoreTransferAttemptViewState
     onPressed: () async {
       final start = await showDialog<bool>(
         context: context,
+        barrierColor: BocStagedFocus.barrierColor(
+          BocModalEmphasis.consequential,
+        ),
         builder: (dialog) => AlertDialog(
           title: const Text('Start a different transfer?'),
           content: const Text(

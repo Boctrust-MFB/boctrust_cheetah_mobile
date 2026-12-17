@@ -273,6 +273,14 @@ class SettingsGroup extends StatelessWidget {
 /// Width and height of the coloured square behind a toned [SettingsTile] icon.
 const double settingsToneSize = 40;
 
+/// A [SettingsTile]'s frame, shared with [SettingsTileSkeleton].
+const double _settingsRowMinHeight = 56;
+const _settingsRowPadding = EdgeInsets.symmetric(
+  horizontal: BocSpace.md,
+  vertical: BocSpace.sm,
+);
+const double _settingsSubtitleGap = 2;
+
 /// The coloured square behind a [SettingsTile] icon.
 enum SettingsTileTone { blue, gold, green, neutral }
 
@@ -290,10 +298,12 @@ class SettingsTile extends StatelessWidget {
     this.tone,
     super.key,
   }) : _toggleValue = null,
-       _onToggle = null;
+       _onToggle = null,
+       squashMotion = false;
 
   /// A row whose whole surface toggles [value]. A null [onChanged] disables
-  /// the row, e.g. for a capability that is not available yet.
+  /// the row, e.g. for a capability that is not available yet. [squashMotion]
+  /// swaps the Material switch for [BocSquashSwitch].
   const SettingsTile.toggle({
     required this.icon,
     required this.title,
@@ -303,6 +313,7 @@ class SettingsTile extends StatelessWidget {
     this.trailing,
     this.titleColor,
     this.tone,
+    this.squashMotion = false,
     super.key,
   }) : onTap = null,
        iconUrl = null,
@@ -329,6 +340,9 @@ class SettingsTile extends StatelessWidget {
   final bool? _toggleValue;
   final ValueChanged<bool>? _onToggle;
 
+  /// Draws the toggle as a [BocSquashSwitch]; only device preferences opt in.
+  final bool squashMotion;
+
   @override
   Widget build(BuildContext context) {
     final colors = context.bocColors;
@@ -342,18 +356,17 @@ class SettingsTile extends StatelessWidget {
     final stackTrailing = MediaQuery.textScalerOf(context).scale(1) > 1.3;
     final Widget end = isToggle
         ? ExcludeSemantics(
-            child: Switch(value: toggleValue, onChanged: onToggle),
+            child: squashMotion
+                ? BocSquashSwitch(value: toggleValue, onChanged: onToggle)
+                : Switch(value: toggleValue, onChanged: onToggle),
           )
         : onTap == null
         ? const SizedBox.shrink()
         : Icon(IconsaxPlusLinear.arrow_right_3, color: colors.textTertiary);
     final row = ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 56),
+      constraints: const BoxConstraints(minHeight: _settingsRowMinHeight),
       child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: BocSpace.md,
-          vertical: BocSpace.sm,
-        ),
+        padding: _settingsRowPadding,
         child: Row(
           children: [
             _leading(context, theme, colors),
@@ -370,7 +383,7 @@ class SettingsTile extends StatelessWidget {
                     ),
                   ),
                   if (subtitle.isNotEmpty) ...[
-                    const SizedBox(height: 2),
+                    const SizedBox(height: _settingsSubtitleGap),
                     MoneyAwareText(subtitle, style: theme.textTheme.bodySmall),
                   ],
                   if (trailing != null && stackTrailing) ...[
@@ -448,6 +461,48 @@ class SettingsTile extends StatelessWidget {
       memCacheWidth: (24 * MediaQuery.devicePixelRatioOf(context)).round(),
       placeholder: (_, _) => fallback,
       errorWidget: (_, _, _) => fallback,
+    );
+  }
+}
+
+/// An untoned [SettingsTile]'s shape while its value loads: icon, title and
+/// subtitle bars in the tile's frame. Meant for a [SettingsGroup] inside a
+/// skeleton whose handoff owns the loading announcement.
+class SettingsTileSkeleton extends StatelessWidget {
+  const SettingsTileSkeleton({
+    this.titleWidth = 96,
+    this.subtitleWidth = 160,
+    super.key,
+  });
+
+  final double titleWidth;
+  final double subtitleWidth;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: _settingsRowMinHeight),
+      child: Padding(
+        padding: _settingsRowPadding,
+        child: Row(
+          children: [
+            // The untoned icon's 24 px box.
+            const AppShimmerBlock(width: 24, height: 24),
+            const SizedBox(width: BocSpace.sm),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  AppShimmerLine(style: text.titleSmall, width: titleWidth),
+                  const SizedBox(height: _settingsSubtitleGap),
+                  AppShimmerLine(style: text.bodySmall, width: subtitleWidth),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

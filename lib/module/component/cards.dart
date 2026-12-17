@@ -5,6 +5,8 @@ class SurfaceCard extends StatelessWidget {
     required this.child,
     this.padding = const EdgeInsets.all(16),
     this.onTap,
+    this.decorativeEdge = false,
+    this.elevation = BocSurfaceElevation.flat,
     super.key,
   });
 
@@ -12,23 +14,45 @@ class SurfaceCard extends StatelessWidget {
   final EdgeInsetsGeometry padding;
   final VoidCallback? onTap;
 
+  /// Draws the faint [bocDecorativeEdge] instead of the solid divider edge.
+  final bool decorativeEdge;
+
+  /// Shadows from [bocSurfaceShadows], painted outside the card's bounds.
+  final BocSurfaceElevation elevation;
+
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final highContrast = MediaQuery.highContrastOf(context);
+    // One radius for the fill, edge, shadow and ink.
+    final radius = BorderRadius.circular(BocRadius.md);
+    final shadows = bocSurfaceShadows(
+      elevation,
+      brightness: theme.brightness,
+      highContrast: highContrast,
+    );
     final card = Container(
       padding: padding,
       decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Theme.of(context).dividerColor),
+        color: theme.cardColor,
+        borderRadius: radius,
+        border: Border.all(
+          width: decorativeEdge && highContrast ? 2 : 1,
+          color: decorativeEdge
+              ? bocDecorativeEdge(
+                  brightness: theme.brightness,
+                  highContrast: highContrast,
+                  border: theme.dividerColor,
+                )
+              : theme.dividerColor,
+        ),
+        // Null rather than empty, so a flat card's decoration is unchanged.
+        boxShadow: shadows.isEmpty ? null : shadows,
       ),
       child: child,
     );
     if (onTap == null) return card;
-    return InkWell(
-      borderRadius: BorderRadius.circular(16),
-      onTap: onTap,
-      child: card,
-    );
+    return InkWell(borderRadius: radius, onTap: onTap, child: card);
   }
 }
 
@@ -56,10 +80,14 @@ class BalanceCard extends StatelessWidget {
     this.loading = false,
     this.frozenLabel,
     this.summary,
+    this.goldTreatment = false,
     super.key,
   });
 
   final String label;
+
+  /// Home opts in; the tier check keeps the premium treatment exclusive.
+  final bool goldTreatment;
 
   /// The exact last-30-days in/out, shown under the account details. Null
   /// hides the line.
@@ -83,7 +111,9 @@ class BalanceCard extends StatelessWidget {
 
   /// The funding bank, shown under [accountNumber] when supplied.
   final String? bankName;
-  final VoidCallback? onCopyAccountNumber;
+
+  /// Resolves true only when the number reached the clipboard.
+  final Future<bool> Function()? onCopyAccountNumber;
 
   /// The customer's current KYC tier, shown as a badge.
   final int? tier;
@@ -104,8 +134,10 @@ class BalanceCard extends StatelessWidget {
     final note = this.note;
     final status = statusLabel;
     final frozen = frozenLabel;
+    final gold = goldTreatment && tier == 3;
+    final accent = colors.onNavy;
     final muted = theme.textTheme.bodyMedium?.copyWith(
-      color: colors.onNavyMuted,
+      color: gold ? BocColors.goldLight : colors.onNavyMuted,
     );
     final bank = bankName;
     final flow = summary;
@@ -120,6 +152,7 @@ class BalanceCard extends StatelessWidget {
     );
 
     return NavyCardBackground(
+      goldTreatment: gold,
       minHeight: 126,
       foregroundDecoration: frozen == null
           ? null
@@ -148,14 +181,7 @@ class BalanceCard extends StatelessWidget {
                 Expanded(
                   child: Row(
                     children: [
-                      Flexible(
-                        child: Text(
-                          label,
-                          style: muted,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
+                      Flexible(child: Text(label, style: muted)),
                       const SizedBox(height: BocSpace.minTouch),
                       if (loading)
                         Padding(
@@ -174,38 +200,7 @@ class BalanceCard extends StatelessWidget {
                 if (tier != null) ...[
                   Padding(
                     padding: const EdgeInsets.only(right: BocSpace.xs),
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: colors.onNavy.withValues(alpha: 0.10),
-                        borderRadius: BorderRadius.circular(BocRadius.sm),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: BocSpace.xs,
-                          vertical: BocSpace.xxs,
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            // "Tier N" beside it already names the tier.
-                            ExcludeSemantics(
-                              child: BocTierBadge(
-                                tier: tier,
-                                isActive: true,
-                                size: 16,
-                              ),
-                            ),
-                            const SizedBox(width: BocSpace.xxs),
-                            Text(
-                              'Tier $tier',
-                              style: theme.textTheme.labelMedium?.copyWith(
-                                color: BocColors.goldLight,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
+                    child: BocTierPill(tier: tier, goldTreatment: gold),
                   ),
                 ],
               ],
@@ -268,10 +263,15 @@ class BalanceCard extends StatelessWidget {
                 IconButton(
                   tooltip: hidden ? 'Show balance' : 'Hide balance',
                   onPressed: onToggle,
-                  icon: SvgPicture.asset(
-                    hidden ? 'assets/svg/eye_slash.svg' : 'assets/svg/eye.svg',
-                    width: 20,
-                    height: 20,
+                  icon: BocAnimatedIcon(
+                    state: hidden,
+                    child: SvgPicture.asset(
+                      hidden
+                          ? 'assets/svg/eye_slash.svg'
+                          : 'assets/svg/eye.svg',
+                      width: 20,
+                      height: 20,
+                    ),
                   ),
                 ),
               ],
@@ -289,7 +289,7 @@ class BalanceCard extends StatelessWidget {
                             account,
                             style: theme.textTheme.titleSmall
                                 ?.copyWith(
-                                  color: colors.onNavy,
+                                  color: accent,
                                   fontWeight: FontWeight.w700,
                                 )
                                 .figures,
@@ -298,14 +298,38 @@ class BalanceCard extends StatelessWidget {
                           ),
                         ),
                         if (onCopyAccountNumber != null)
-                          IconButton(
-                            tooltip: 'Copy account number',
-                            onPressed: onCopyAccountNumber,
-                            visualDensity: VisualDensity.compact,
-                            icon: SvgPicture.asset(
-                              'assets/svg/copy.svg',
-                              width: 18,
-                              height: 18,
+                          IconTheme.merge(
+                            data: IconThemeData(color: accent),
+                            child: BocCopyFeedback(
+                              onCopy: onCopyAccountNumber,
+                              builder: (_, onPressed, copied) => IconButton(
+                                tooltip: 'Copy account number',
+                                onPressed: onPressed,
+                                constraints: const BoxConstraints(
+                                  minWidth: 48,
+                                  minHeight: 48,
+                                ),
+                                icon: BocAnimatedIcon(
+                                  state: copied,
+                                  child: copied
+                                      ? Icon(
+                                          IconsaxPlusLinear.tick_circle,
+                                          size: 18,
+                                          color: accent,
+                                        )
+                                      : SvgPicture.asset(
+                                          'assets/svg/copy.svg',
+                                          width: 18,
+                                          height: 18,
+                                          colorFilter: gold
+                                              ? ColorFilter.mode(
+                                                  accent,
+                                                  BlendMode.srcIn,
+                                                )
+                                              : null,
+                                        ),
+                                ),
+                              ),
                             ),
                           ),
                       ],
@@ -360,20 +384,13 @@ class BalanceCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     if (account != null && name != null)
-                      Text(
-                        name,
-                        style: identityStyle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
+                      Text(name, style: identityStyle),
                     if (account != null && bank != null)
                       Text(
                         bank,
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: colors.onNavyMuted,
                         ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
                       ),
                   ],
                 );
@@ -444,6 +461,7 @@ class NavyCardBackground extends StatelessWidget {
     this.padding,
     this.foregroundDecoration,
     this.minHeight,
+    this.goldTreatment = false,
     super.key,
   });
 
@@ -451,6 +469,7 @@ class NavyCardBackground extends StatelessWidget {
   final EdgeInsetsGeometry? padding;
   final Decoration? foregroundDecoration;
   final double? minHeight;
+  final bool goldTreatment;
 
   /// Figma frame size the decorative layer is laid out against.
   static const _designSize = Size(358, 126);
@@ -471,13 +490,20 @@ class NavyCardBackground extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       foregroundDecoration: foregroundDecoration,
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
+        gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [BocColors.navy2, BocColors.navy],
+          colors: goldTreatment
+              ? const [Color(0xFF07111E), Color(0xFF030A12)]
+              : const [BocColors.navy2, BocColors.navy],
         ),
         borderRadius: BorderRadius.circular(BocRadius.md),
-        border: dark
+        border: goldTreatment
+            ? Border.all(
+                color: BocColors.goldLight.withValues(alpha: 0.42),
+                width: 0.8,
+              )
+            : dark
             ? Border.all(color: colors.onNavyMuted.withValues(alpha: 0.20))
             : null,
       ),
@@ -486,15 +512,17 @@ class NavyCardBackground extends StatelessWidget {
           // Decorative art from the Figma frame, scaled with the card.
           Positioned.fill(
             child: ExcludeSemantics(
-              child: FittedBox(
-                fit: BoxFit.cover,
-                alignment: Alignment.topLeft,
-                clipBehavior: Clip.hardEdge,
-                child: SizedBox.fromSize(
-                  size: _designSize,
-                  child: const _WalletCardArt(),
-                ),
-              ),
+              child: goldTreatment
+                  ? const CustomPaint(painter: _GoldFlexArt())
+                  : FittedBox(
+                      fit: BoxFit.cover,
+                      alignment: Alignment.topLeft,
+                      clipBehavior: Clip.hardEdge,
+                      child: SizedBox.fromSize(
+                        size: _designSize,
+                        child: const _WalletCardArt(),
+                      ),
+                    ),
             ),
           ),
           Positioned.fill(
@@ -515,10 +543,14 @@ class NavyCardBackground extends StatelessWidget {
                 builder: (context, box) => Align(
                   alignment: Alignment.bottomRight,
                   child: SvgPicture.asset(
-                    'assets/svg/cheetah_silhouette.svg',
-                    height: box.maxHeight * 0.45,
+                    goldTreatment
+                        ? 'assets/svg/cheetah_card_watermark.svg'
+                        : 'assets/svg/cheetah_silhouette.svg',
+                    height: box.maxHeight * (goldTreatment ? 0.55 : 0.45),
                     colorFilter: ColorFilter.mode(
-                      colors.onNavy,
+                      goldTreatment
+                          ? const Color(0xFFD4E2EF).withValues(alpha: 0.12)
+                          : colors.onNavy,
                       BlendMode.srcIn,
                     ),
                   ),
@@ -581,6 +613,91 @@ class _WalletCardArt extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Shared Home/Account capsule. The original seal and green lapels are
+/// drawn at full opacity; only the capsule gets the very subtle relief.
+class BocTierPill extends StatelessWidget {
+  const BocTierPill({
+    required this.tier,
+    this.goldTreatment = false,
+    this.verified = false,
+    super.key,
+  });
+
+  final int tier;
+  final bool goldTreatment;
+  final bool verified;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.bocColors;
+    final gold = goldTreatment && tier == 3;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: gold ? null : colors.onNavy.withValues(alpha: 0.10),
+        gradient: gold
+            ? LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  const Color(0xFFFFE9AB).withValues(alpha: 0.09),
+                  BocColors.goldLight.withValues(alpha: 0.035),
+                  const Color(0xFF000000).withValues(alpha: 0.08),
+                ],
+              )
+            : null,
+        border: gold
+            ? Border.all(
+                color: BocColors.goldLight.withValues(alpha: 0.55),
+                width: 0.7,
+              )
+            : null,
+        borderRadius: BorderRadius.circular(
+          gold ? BocRadius.pill : BocRadius.sm,
+        ),
+        boxShadow: gold
+            ? const [
+                BoxShadow(
+                  color: Color(0x18000000),
+                  offset: Offset(0, 0.5),
+                  blurRadius: 1,
+                ),
+              ]
+            : null,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: BocSpace.xs,
+          vertical: BocSpace.xxs,
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ExcludeSemantics(
+              child: BocTierBadge(tier: tier, isActive: true, size: 16),
+            ),
+            const SizedBox(width: BocSpace.xxs),
+            Text(
+              'Tier $tier',
+              style: Theme.of(
+                context,
+              ).textTheme.labelMedium?.copyWith(color: BocColors.goldLight),
+            ),
+            if (verified) ...[
+              const SizedBox(width: BocSpace.xxs),
+              const Icon(
+                IconsaxPlusLinear.tick_circle,
+                size: 14,
+                color: BocColors.goldLight,
+                semanticLabel: 'Verified',
+              ),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }
@@ -733,4 +850,57 @@ class QuickAction extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Sparse contours and stable matte gold grain, shared by Tier 3 cards.
+class _GoldFlexArt extends CustomPainter {
+  const _GoldFlexArt();
+  @override
+  void paint(Canvas canvas, Size size) {
+    // Fixed seed prevents the texture from shimmering on rebuild. Tiny,
+    // low-opacity particles keep the balance's central region quiet.
+    final random = math.Random(703);
+    final dust = Paint();
+    final count = (size.width * size.height / 95).round().clamp(0, 1800);
+    for (var i = 0; i < count; i++) {
+      final x = random.nextDouble() * size.width;
+      final y = random.nextDouble() * size.height;
+      final quiet =
+          x < size.width * 0.65 &&
+          y > size.height * 0.22 &&
+          y < size.height * 0.66;
+      final alpha = (0.035 + random.nextDouble() * 0.14) * (quiet ? 0.30 : 1);
+      dust.color = BocColors.goldLight.withValues(alpha: alpha);
+      canvas.drawCircle(Offset(x, y), 0.13 + random.nextDouble() * 0.26, dust);
+    }
+    final line = Paint()
+      ..color = BocColors.goldLight.withValues(alpha: 0.32)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.55;
+    for (var i = 0; i < 3; i++) {
+      final d = i * 18.0;
+      canvas.drawPath(
+        Path()
+          ..moveTo(-30, 68 + d)
+          ..cubicTo(24 + d, 42 + d, 104 + d, 40, 130 + d, -30),
+        line,
+      );
+      canvas.drawPath(
+        Path()
+          ..moveTo(size.width - 140 + d, size.height + 25)
+          ..cubicTo(
+            size.width - 100 + d,
+            size.height - 70,
+            size.width + 5,
+            size.height - 28 - d,
+            size.width + 30,
+            8 - d,
+          ),
+        line,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_GoldFlexArt oldDelegate) => false;
 }

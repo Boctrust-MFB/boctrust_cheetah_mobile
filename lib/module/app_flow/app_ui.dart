@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'dart:async';
+import 'dart:ui' as ui;
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
@@ -55,13 +56,16 @@ part '../component/buttons.dart';
 
 part '../component/cards.dart';
 
+part '../component/animated_icon.dart';
 part '../component/forms.dart';
 
 part '../component/kyc_widgets.dart';
 
 part '../component/list_tiles.dart';
+part '../component/squash_switch.dart';
 
 part '../component/money_widgets.dart';
+part '../component/origin_menu.dart';
 
 part '../component/payment_widgets.dart';
 
@@ -72,6 +76,10 @@ part '../component/profile_photo_viewer.dart';
 
 part '../component/api_state_widgets.dart';
 part '../component/shimmer_widgets.dart';
+part '../component/skeleton_handoff.dart';
+part '../component/staged_focus.dart';
+part '../component/success_pulse.dart';
+part '../component/surface_styles.dart';
 
 part '../component/private_route_gate.dart';
 

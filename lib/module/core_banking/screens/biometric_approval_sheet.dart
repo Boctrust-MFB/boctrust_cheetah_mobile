@@ -31,6 +31,7 @@ Future<BiometricApprovalChoice?> collectBiometricApproval(
   String? errorMessage,
 }) => AppActionSheet.show<BiometricApprovalChoice>(
   context: context,
+  emphasis: BocModalEmphasis.consequential,
   builder: (_) => BiometricApprovalSheet(
     summary: summary,
     presentation: presentation,

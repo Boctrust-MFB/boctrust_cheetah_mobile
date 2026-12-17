@@ -188,7 +188,7 @@ abstract class _RecoveryNotifier
       return;
     }
     if (type == IdentifierType.phoneNumber && channel == null) {
-      _error('Choose SMS or WhatsApp.');
+      _error('Choose SMS.');
       return;
     }
     final context = RecoveryFlowData(

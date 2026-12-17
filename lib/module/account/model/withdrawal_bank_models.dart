@@ -224,7 +224,7 @@ class AddWithdrawalBankAccountRequest extends _WithdrawalBankAccountRequest {
 class ResolveWithdrawalBankAccountData extends Equatable {
   const ResolveWithdrawalBankAccountData({
     required this.bankCode,
-    required this.bankName,
+    this.bankName,
     required this.accountNumber,
     required this.accountName,
     required this.isNameMatch,
@@ -236,7 +236,8 @@ class ResolveWithdrawalBankAccountData extends Equatable {
     final json = _map(value);
     return ResolveWithdrawalBankAccountData(
       bankCode: _requiredText(json, 'bankCode'),
-      bankName: _requiredText(json, 'bankName'),
+      // Nullable in the contract; the save falls back to the selected bank.
+      bankName: _text(json['bankName']),
       accountNumber: _requiredText(json, 'accountNumber'),
       accountName: _requiredText(json, 'accountName'),
       // Only an explicit true is a match; anything else is not authorizing.
@@ -247,7 +248,7 @@ class ResolveWithdrawalBankAccountData extends Equatable {
   }
 
   final String bankCode;
-  final String bankName;
+  final String? bankName;
   final String accountNumber;
   final String accountName;
   final bool isNameMatch;

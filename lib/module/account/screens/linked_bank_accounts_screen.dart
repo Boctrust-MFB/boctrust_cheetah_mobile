@@ -119,6 +119,7 @@ extension _LinkedBankAccountsScreen on _AccountPageState {
   Future<void> _confirmDeleteAccount(WithdrawalBankAccount account) async {
     final confirmed = await AppConfirmSheet.show(
       context,
+      emphasis: BocModalEmphasis.consequential,
       title: 'Remove this account?',
       message:
           'You will no longer be able to withdraw to '

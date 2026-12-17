@@ -251,6 +251,7 @@ Future<CommercialBank?> showBankPicker(
   List<CommercialBank> banks,
 ) => showModalBottomSheet<CommercialBank>(
   context: context,
+  barrierColor: BocStagedFocus.barrierColor(BocModalEmphasis.routine),
   isScrollControlled: true,
   useSafeArea: true,
   builder: (context) => _BankPicker(banks: banks),

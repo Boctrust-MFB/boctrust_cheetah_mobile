@@ -31,7 +31,6 @@ class _PasswordResetScreenState extends ConsumerState<PasswordResetScreen> {
   final _confirmController = TextEditingController();
   final _formKey = GlobalKey<FormState>();
   AutovalidateMode _autovalidate = AutovalidateMode.disabled;
-  PhoneVerificationChannel _channel = PhoneVerificationChannel.sms;
 
   @override
   void dispose() {
@@ -115,16 +114,6 @@ class _PasswordResetScreenState extends ConsumerState<PasswordResetScreen> {
             label: 'Email or phone number',
             controller: _identifierController,
           ),
-          const SizedBox(height: 12),
-          Text(
-            'For phone numbers, choose where the code should be sent.',
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-          const SizedBox(height: 10),
-          PhoneChannelSelector(
-            value: _channel,
-            onChanged: (channel) => setState(() => _channel = channel),
-          ),
           AuthStateMessage(state),
         ],
       );
@@ -172,7 +161,9 @@ class _PasswordResetScreenState extends ConsumerState<PasswordResetScreen> {
           }
           await notifier.start(
             identifier,
-            channel: identifier.contains('@') ? null : _channel,
+            channel: identifier.contains('@')
+                ? null
+                : PhoneVerificationChannel.sms,
           );
         },
       ),

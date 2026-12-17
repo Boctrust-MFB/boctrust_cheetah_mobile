@@ -123,3 +123,31 @@ class ListRowsSkeleton extends StatelessWidget {
     ),
   );
 }
+
+/// One line of [style] text while it loads: a bar as tall as the glyphs at
+/// the current text scale, in the line box the text would take, so a
+/// skeleton grows with large text the way the loaded row does.
+class AppShimmerLine extends StatelessWidget {
+  const AppShimmerLine({
+    required this.style,
+    required this.width,
+    this.alignment = AlignmentDirectional.centerStart,
+    super.key,
+  });
+
+  final TextStyle? style;
+  final double width;
+  final AlignmentGeometry alignment;
+
+  @override
+  Widget build(BuildContext context) {
+    final size = MediaQuery.textScalerOf(context).scale(style?.fontSize ?? 14);
+    return SizedBox(
+      height: size * (style?.height ?? 1),
+      child: Align(
+        alignment: alignment,
+        child: AppShimmerBlock(width: width, height: size),
+      ),
+    );
+  }
+}

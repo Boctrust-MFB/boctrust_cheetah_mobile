@@ -15,6 +15,8 @@ import '../../onboarding/model/auth_enums.dart';
 import '../../onboarding/model/auth_flow_models.dart';
 import '../../onboarding/provider/identifier_verification_provider.dart';
 import '../../onboarding/provider/test_otp_provider.dart';
+import '../../onboarding/screens/auth_widgets.dart'
+    show AuthFieldError, emailFieldError;
 import '../model/user_profile_model.dart';
 import '../provider/user_providers.dart';
 
@@ -30,7 +32,7 @@ extension ContactVerification on ConsumerState {
   }) async {
     if (!mounted) return false;
     ref.invalidate(identifierVerificationProvider);
-    var channel = PhoneVerificationChannel.sms;
+    const channel = PhoneVerificationChannel.sms;
     var keepOtpStepVisible = false;
     // When the last code was sent; Resend unlocks after a short cooldown even
     // if the code itself is still valid, so a lost code is not a long wait.
@@ -41,6 +43,7 @@ extension ContactVerification on ConsumerState {
 
     final verified = await showModalBottomSheet<bool>(
       context: context,
+      barrierColor: BocStagedFocus.barrierColor(BocModalEmphasis.consequential),
       isScrollControlled: true,
       builder: (sheetContext) => _SheetControllers(
         initialIdentifier: initialValue ?? '',
@@ -51,6 +54,10 @@ extension ContactVerification on ConsumerState {
               final awaitingOtp =
                   state.data?.stage == IdentifierVerificationStage.awaitingOtp;
               final showingOtp = awaitingOtp || keepOtpStepVisible;
+              // The provider rejected the email: shown under the field.
+              final emailError = phone || showingOtp
+                  ? null
+                  : emailFieldError(state);
               final expiresAt = state.data?.otpExpiresAt;
               final now = DateTime.now().toUtc();
               final cooldownLeft = codeSentAt == null
@@ -174,12 +181,29 @@ extension ContactVerification on ConsumerState {
                                         });
                                       }
                                     : null,
-                                child: Text(
-                                  canResend || expired
-                                      ? 'Resend code'
-                                      : 'Resend code in '
+                                child: canResend || expired
+                                    ? const Text('Resend code')
+                                    : Semantics(
+                                        label:
+                                            'Resend code in '
                                             '${cooldownLeft.inSeconds + 1}s',
-                                ),
+                                        excludeSemantics: true,
+                                        child: Text.rich(
+                                          TextSpan(
+                                            children: [
+                                              const TextSpan(
+                                                text: 'Resend code in ',
+                                              ),
+                                              // A fixed two-digit slot, so
+                                              // the label holds still.
+                                              figureSlotSpan(
+                                                '${cooldownLeft.inSeconds + 1}s',
+                                                reserve: '00s',
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
                               ),
                             ),
                             TextButton(
@@ -206,7 +230,11 @@ extension ContactVerification on ConsumerState {
                           label: 'Email address',
                           controller: identifierController,
                           keyboardType: TextInputType.emailAddress,
+                          onChanged: (_) => modalRef
+                              .read(identifierVerificationProvider.notifier)
+                              .clearFieldError(),
                         ),
+                        if (emailError != null) AuthFieldError(emailError),
                       ] else ...[
                         AppTextField(
                           label: 'Phone number',
@@ -215,29 +243,8 @@ extension ContactVerification on ConsumerState {
                           keyboardType: TextInputType.phone,
                           inputFormatters: [NigerianPhoneInputFormatter()],
                         ),
-                        const SizedBox(height: 12),
-                        SegmentedButton<PhoneVerificationChannel>(
-                          segments: const [
-                            ButtonSegment(
-                              value: PhoneVerificationChannel.sms,
-                              label: Text('SMS'),
-                            ),
-                            ButtonSegment(
-                              value: PhoneVerificationChannel.whatsapp,
-                              label: Text('WhatsApp'),
-                            ),
-                          ],
-                          selected: {channel},
-                          onSelectionChanged: state.isLoading
-                              ? null
-                              : (selection) {
-                                  setSheetState(
-                                    () => channel = selection.single,
-                                  );
-                                },
-                        ),
                       ],
-                      if (state.isError) ...[
+                      if (state.isError && emailError == null) ...[
                         const SizedBox(height: 12),
                         Text(
                           state.message ?? 'Verification failed.',

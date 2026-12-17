@@ -1,3 +1,5 @@
+import 'dart:io' show HttpDate;
+
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -265,6 +267,7 @@ class ApiService {
           errorCode: json['code'] as String?,
           errors: _errors(json['errors']),
           meta: meta,
+          retryAfter: _retryAfter(response.headers),
         ),
         outcome: _envelopeOutcome(statusCode, json),
         parserStack: null,
@@ -371,6 +374,7 @@ class ApiService {
           errors: _errors(json['errors']),
           meta: ApiMeta.fromJson(json['meta']),
           noAuth: noAuth,
+          retryAfter: _retryAfter(error.response?.headers),
         ),
         outcome: _envelopeOutcome(
           statusCode,
@@ -388,6 +392,7 @@ class ApiService {
         _transportMessage(error),
         statusCode: statusCode,
         noAuth: noAuth,
+        retryAfter: _retryAfter(error.response?.headers),
       ),
       outcome: ApiOutcome(
         backend: _backend,
@@ -398,6 +403,30 @@ class ApiService {
       parserStack: null,
       body: body,
     );
+  }
+
+  /// The wait the server asked for in `Retry-After`, as delta-seconds or an
+  /// HTTP-date, or null when the header is missing or unreadable. Only this
+  /// header is read; no other header is exposed.
+  static const _maxRetryAfter = Duration(hours: 24);
+
+  static Duration? _retryAfter(Headers? headers) {
+    try {
+      // A repeated header is ambiguous: read the first, never throw.
+      final value = headers?['retry-after']?.first.trim();
+      if (value == null || value.isEmpty) return null;
+      final seconds = int.tryParse(value);
+      final wait = seconds != null
+          ? (seconds > _maxRetryAfter.inSeconds
+                ? _maxRetryAfter + const Duration(seconds: 1)
+                : Duration(seconds: seconds))
+          : HttpDate.parse(value).difference(DateTime.now().toUtc());
+      // No wait, a past date or an absurd wait is unusable: the caller falls
+      // back to its own default.
+      return wait <= Duration.zero || wait > _maxRetryAfter ? null : wait;
+    } catch (_) {
+      return null;
+    }
   }
 
   /// A JSON object body is an envelope when it carries `success`; as in

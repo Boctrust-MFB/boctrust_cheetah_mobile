@@ -79,7 +79,6 @@ final biometricLoginProvider =
 
 class BiometricLoginNotifier extends Notifier<BiometricLoginState> {
   static const _otpStages = {
-    LoginFlowStage.choosingNewDeviceChannel,
     LoginFlowStage.requestingNewDeviceOtp,
     LoginFlowStage.awaitingNewDeviceOtp,
     LoginFlowStage.verifyingNewDevice,

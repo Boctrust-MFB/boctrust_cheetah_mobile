@@ -10,6 +10,7 @@ import '../../../app/theme.dart';
 import '../../../utils/input_formatters.dart';
 import '../../app_flow/app_ui.dart';
 import '../../app_flow/flow_page.dart';
+import '../../onboarding/provider/auth_session_provider.dart';
 import '../model/beneficiary_models.dart';
 import '../model/interbank_models.dart';
 import '../provider/core_payments_providers.dart';
@@ -43,6 +44,12 @@ class _BeneficiariesScreenState extends FlowPageState<BeneficiariesScreen> {
           ),
   );
 }
+
+/// Space under each saved group, also kept under the loading rows so the
+/// handoff leaves the Add action where the list puts it.
+const _groupPadding = EdgeInsets.only(bottom: BocSpace.md);
+
+const _loadingLabel = 'Loading beneficiaries';
 
 /// The customer's saved bank accounts and biller customers.
 class BeneficiariesView extends ConsumerStatefulWidget {
@@ -83,6 +90,7 @@ class _BeneficiariesViewState extends ConsumerState<BeneficiariesView> {
   Future<void> _confirmAndDelete(Beneficiary beneficiary) async {
     final confirmed = await showDialog<bool>(
       context: context,
+      barrierColor: BocStagedFocus.barrierColor(BocModalEmphasis.consequential),
       builder: (context) => AlertDialog(
         title: const Text('Remove beneficiary?'),
         content: Text(
@@ -151,48 +159,67 @@ class _BeneficiariesViewState extends ConsumerState<BeneficiariesView> {
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.all(BocSpace.gutter).clearOfNav(context),
           children: [
-            if (state.data == null &&
-                (state.status == ServiceStatus.idle || state.isLoading))
-              const ListRowsSkeleton(label: 'Loading beneficiaries', rows: 4),
-            if (state.isError)
-              ApiStateCard(
-                title: 'Beneficiaries unavailable',
-                message: state.message ?? 'We could not load them.',
-                tone: ApiStateTone.error,
-                actionLabel: 'Retry',
-                onAction: ref.read(beneficiariesProvider.notifier).load,
+            BocSkeletonHandoff(
+              identity: ref.watch(authSessionProvider)?.userId ?? '',
+              loading:
+                  state.data == null &&
+                  (state.status == ServiceStatus.idle || state.isLoading),
+              skeleton: const Padding(
+                padding: _groupPadding,
+                child: ListRowsSkeleton(label: _loadingLabel, rows: 4),
               ),
-            if (state.isDone && rows.isEmpty)
-              const ApiStateCard(
-                title: 'No beneficiaries yet',
-                message:
-                    'Save a bank account here, or after a transfer or '
-                    'bill payment.',
-                tone: ApiStateTone.info,
-              ),
-            if (banks.isNotEmpty)
-              SettingsGroup(
-                caption: 'Bank accounts',
-                padding: const EdgeInsets.only(bottom: BocSpace.md),
+              loadingLabel: _loadingLabel,
+              // Only saved rows fade in; the empty and error cards appear
+              // at once.
+              animateContent: rows.isNotEmpty,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  for (final b in banks)
-                    tile(b, b.bankName ?? b.bankCode ?? ''),
+                  if (state.isError)
+                    ApiStateCard(
+                      title: 'Beneficiaries unavailable',
+                      message: state.message ?? 'We could not load them.',
+                      tone: ApiStateTone.error,
+                      actionLabel: 'Retry',
+                      onAction: ref.read(beneficiariesProvider.notifier).load,
+                    ),
+                  if (state.isDone && rows.isEmpty)
+                    const ApiStateCard(
+                      title: 'No beneficiaries yet',
+                      message:
+                          'Save a bank account here, or after a transfer or '
+                          'bill payment.',
+                      tone: ApiStateTone.info,
+                    ),
+                  if (banks.isNotEmpty)
+                    SettingsGroup(
+                      caption: 'Bank accounts',
+                      padding: _groupPadding,
+                      children: [
+                        for (final b in banks)
+                          tile(b, b.bankName ?? b.bankCode ?? ''),
+                      ],
+                    ),
+                  if (billers.isNotEmpty)
+                    SettingsGroup(
+                      caption: 'Billers',
+                      padding: _groupPadding,
+                      children: [
+                        for (final b in billers)
+                          tile(b, b.paymentItemName ?? b.type?.wireValue ?? ''),
+                      ],
+                    ),
                 ],
               ),
-            if (billers.isNotEmpty)
-              SettingsGroup(
-                caption: 'Billers',
-                padding: const EdgeInsets.only(bottom: BocSpace.md),
-                children: [
-                  for (final b in billers)
-                    tile(b, b.paymentItemName ?? b.type?.wireValue ?? ''),
-                ],
-              ),
+            ),
             const SizedBox(height: BocSpace.md),
             PrimaryButton(
               label: 'Add bank account',
               onPressed: () => showModalBottomSheet<void>(
                 context: context,
+                barrierColor: BocStagedFocus.barrierColor(
+                  BocModalEmphasis.routine,
+                ),
                 isScrollControlled: true,
                 useSafeArea: true,
                 builder: (_) => const _AddBankBeneficiary(),

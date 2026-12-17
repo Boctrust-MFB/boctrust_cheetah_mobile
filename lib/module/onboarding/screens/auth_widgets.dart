@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
@@ -9,7 +11,6 @@ import '../../../app/preferences.dart';
 import '../../../app/services.dart';
 import '../../../app/theme.dart';
 import '../../app_flow/app_ui.dart';
-import '../model/auth_enums.dart';
 import '../provider/security_action_providers.dart';
 
 /// Publishes an auth destination. Leaving onboarding for any other auth
@@ -32,6 +33,7 @@ Future<void> confirmSignOut(BuildContext context, WidgetRef ref) async {
   if (ref.read(logoutProvider).isLoading) return;
   final confirmed = await showDialog<bool>(
     context: context,
+    barrierColor: BocStagedFocus.barrierColor(BocModalEmphasis.routine),
     builder: (dialogContext) => AlertDialog(
       title: const Text('Sign out?'),
       content: const Text(
@@ -122,6 +124,7 @@ class AuthPage extends StatelessWidget {
     required this.buttonLabel,
     required this.onButtonPressed,
     this.isLoading = false,
+    this.canSubmit = true,
     this.onBack,
     this.footer,
     this.showVersion = false,
@@ -134,6 +137,9 @@ class AuthPage extends StatelessWidget {
   final String buttonLabel;
   final VoidCallback onButtonPressed;
   final bool isLoading;
+
+  /// False disables the action without showing it as loading.
+  final bool canSubmit;
   final VoidCallback? onBack;
   final Widget? footer;
   final bool showVersion;
@@ -176,7 +182,7 @@ class AuthPage extends StatelessWidget {
           PrimaryButton(
             label: buttonLabel,
             isLoading: isLoading,
-            onPressed: onButtonPressed,
+            onPressed: canSubmit ? onButtonPressed : null,
           ),
           if (footer != null) ...[const SizedBox(height: 10), footer],
           if (showVersion) ...[
@@ -290,17 +296,136 @@ class AuthLegalNotice extends StatelessWidget {
   }
 }
 
+/// The backend's message for the email field when [state] is a failure that
+/// names `email` in its field errors, otherwise null.
+String? emailFieldError(NotifierState<Object?> state) {
+  if (!state.isError) return null;
+  for (final entry in state.errors) {
+    if (entry is Map && entry['field'] == 'email') {
+      final message = state.message?.trim();
+      if (message != null && message.isNotEmpty) return message;
+      final detail = entry['message'];
+      return detail is String && detail.trim().isNotEmpty
+          ? detail.trim()
+          : 'Enter a valid email address.';
+    }
+  }
+  return null;
+}
+
+/// An error line directly under the field it belongs to.
+class AuthFieldError extends StatelessWidget {
+  const AuthFieldError(this.message, {super.key});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 6),
+    child: Align(
+      alignment: Alignment.centerLeft,
+      child: Text(
+        message,
+        style: const TextStyle(color: BocColors.red, fontSize: 12),
+      ),
+    ),
+  );
+}
+
+/// Rebuilds [builder] each second until [until], then once more, so a
+/// countdown stays current. Stops when removed and recomputes on resume;
+/// never starts a request itself.
+class CountdownBuilder extends StatefulWidget {
+  const CountdownBuilder({
+    required this.until,
+    required this.builder,
+    super.key,
+  });
+
+  final DateTime? until;
+  final Widget Function(BuildContext context, Duration remaining) builder;
+
+  @override
+  State<CountdownBuilder> createState() => _CountdownBuilderState();
+}
+
+class _CountdownBuilderState extends State<CountdownBuilder>
+    with WidgetsBindingObserver {
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _sync();
+  }
+
+  @override
+  void didUpdateWidget(CountdownBuilder oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _sync();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      setState(() {});
+      _sync();
+    }
+  }
+
+  Duration get _remaining {
+    final until = widget.until;
+    if (until == null) return Duration.zero;
+    final left = until.difference(DateTime.now());
+    return left.isNegative ? Duration.zero : left;
+  }
+
+  // Ticks each second, and once more exactly at the deadline.
+  void _sync() {
+    _stop();
+    final left = _remaining;
+    if (left <= Duration.zero) return;
+    const tick = Duration(seconds: 1);
+    _timer = Timer(left < tick ? left : tick, () {
+      _timer = null;
+      if (!mounted) return;
+      setState(() {});
+      _sync();
+    });
+  }
+
+  void _stop() {
+    _timer?.cancel();
+    _timer = null;
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _stop();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(context, _remaining);
+}
+
 /// A flow's error or blocked message under its fields; nothing otherwise.
+/// With [emailInline], an email field error is shown beside the field
+/// instead, so it is left out here.
 class AuthStateMessage extends StatelessWidget {
-  const AuthStateMessage(this.state, {super.key});
+  const AuthStateMessage(this.state, {this.emailInline = false, super.key});
 
   final NotifierState<Object?> state;
+  final bool emailInline;
 
   @override
   Widget build(BuildContext context) {
     final message = state.message;
     if (message == null ||
-        (!state.isError && state.status != ServiceStatus.blocked)) {
+        (!state.isError && state.status != ServiceStatus.blocked) ||
+        (emailInline && emailFieldError(state) != null)) {
       return const SizedBox.shrink();
     }
     return Padding(
@@ -310,40 +435,6 @@ class AuthStateMessage extends StatelessWidget {
         textAlign: TextAlign.center,
         style: const TextStyle(color: BocColors.red, fontSize: 12),
       ),
-    );
-  }
-}
-
-class PhoneChannelSelector extends StatelessWidget {
-  const PhoneChannelSelector({
-    required this.value,
-    required this.onChanged,
-    super.key,
-  });
-
-  final PhoneVerificationChannel value;
-  final ValueChanged<PhoneVerificationChannel> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
-          child: ChoiceChip(
-            label: const Text('SMS'),
-            selected: value == PhoneVerificationChannel.sms,
-            onSelected: (_) => onChanged(PhoneVerificationChannel.sms),
-          ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: ChoiceChip(
-            label: const Text('WhatsApp'),
-            selected: value == PhoneVerificationChannel.whatsapp,
-            onSelected: (_) => onChanged(PhoneVerificationChannel.whatsapp),
-          ),
-        ),
-      ],
     );
   }
 }

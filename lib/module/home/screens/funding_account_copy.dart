@@ -7,8 +7,9 @@ import '../provider/home_provider.dart';
 
 extension FundingAccountCopy on FlowPageState {
   /// Copies the funding account number only while the session and the Home
-  /// data it came from are still current.
-  Future<void> copyFundingAccountNumber(
+  /// data it came from are still current. True only once the clipboard
+  /// holds the number and the same session is still current.
+  Future<bool> copyFundingAccountNumber(
     DedicatedVirtualAccountData account,
   ) async {
     final current = ref.read(userHomeProvider);
@@ -19,11 +20,13 @@ extension FundingAccountCopy on FlowPageState {
         session.isExpired ||
         !current.isDone ||
         current.data?.dedicatedVirtualAccount != account) {
-      return;
+      return false;
     }
     await Clipboard.setData(ClipboardData(text: number));
     if (mounted && ref.read(authSessionProvider) == session) {
       showSuccessMessage('Account number copied.');
+      return true;
     }
+    return false;
   }
 }

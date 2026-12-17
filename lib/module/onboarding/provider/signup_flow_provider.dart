@@ -11,7 +11,9 @@ import '../../../utils/auth_input.dart';
 import '../model/auth_enums.dart';
 import '../model/auth_flow_models.dart';
 import '../model/auth_requests.dart';
+import '../model/auth_responses.dart';
 import '../service/auth_service.dart';
+import 'signup_cooldown_provider.dart';
 import 'test_otp_provider.dart';
 
 final signupFlowProvider =
@@ -23,6 +25,25 @@ class SignupFlowNotifier extends Notifier<NotifierState<SignupFlowData>> {
   @override
   NotifierState<SignupFlowData> build() =>
       const NotifierState.idle(data: SignupFlowData());
+
+  // Set before the first await, so a second tap in the same frame cannot
+  // start a second request while state still reads as not loading.
+  bool _requestInFlight = false;
+
+  /// Clears a field error once the customer edits the field.
+  void clearFieldError() {
+    if (state.isError && state.errors.isNotEmpty) {
+      state = NotifierState.idle(data: state.data);
+    }
+  }
+
+  /// A rate-limited reply starts the shared cooldown.
+  void _recordRateLimit(NotifierState<Object?> response) {
+    if (response.statusCode != 429) return;
+    ref
+        .read(signupCooldownProvider.notifier)
+        .recordRateLimit(response.retryAfter ?? kSignupFallbackDelay);
+  }
 
   Future<void> startEmail(String rawEmail) async {
     final identifier = normalizeEmailAddress(rawEmail);
@@ -67,13 +88,23 @@ class SignupFlowNotifier extends Notifier<NotifierState<SignupFlowData>> {
       );
       return;
     }
+    if (_requestInFlight || state.isLoading) return;
+    if (!ref.read(signupCooldownProvider.notifier).canStart) return;
+    _requestInFlight = true;
     state = NotifierState.loading(data: context);
-    final response = await ref.read(authServiceProvider).signup(request);
+    final NotifierState<SignupData> response;
+    try {
+      response = await ref.read(authServiceProvider).signup(request);
+    } finally {
+      _requestInFlight = false;
+    }
     final dto = response.data;
     if (!response.isDone || dto == null) {
+      _recordRateLimit(response);
       state = response.failureWith(context);
       return;
     }
+    ref.read(signupCooldownProvider.notifier).recordOtpSent();
     final next = context.copyWith(
       stage: SignupFlowStage.awaitingOtp,
       userId: dto.userId,
@@ -107,12 +138,15 @@ class SignupFlowNotifier extends Notifier<NotifierState<SignupFlowData>> {
       _localError('Signup OTP cannot be requested from this step.');
       return;
     }
+    if (_requestInFlight || state.isLoading) return;
+    if (!ref.read(signupCooldownProvider.notifier).canResend) return;
     // Shared OTP endpoint: new-device login being on must not resend a
     // signup code.
     if (!ref.read(securityAccessProvider).allows('auth.signup.otp')) {
       state = NotifierState.error(securityDeniedMessage, data: context);
       return;
     }
+    _requestInFlight = true;
     state = NotifierState.loading(data: context);
     final request = context.identifierType == IdentifierType.phoneNumber
         ? RequestOtpRequest.phone(
@@ -121,12 +155,19 @@ class SignupFlowNotifier extends Notifier<NotifierState<SignupFlowData>> {
             context.phoneVerificationChannel!,
           )
         : RequestOtpRequest.email(context.identifier, OtpPurpose.signup);
-    final response = await ref.read(authServiceProvider).requestOtp(request);
+    final NotifierState<RequestOtpData> response;
+    try {
+      response = await ref.read(authServiceProvider).requestOtp(request);
+    } finally {
+      _requestInFlight = false;
+    }
     final dto = response.data;
     if (!response.isDone || dto == null) {
+      _recordRateLimit(response);
       state = response.failureWith(context);
       return;
     }
+    ref.read(signupCooldownProvider.notifier).recordOtpSent();
     ref.read(testOtpProvider.notifier).show(TestOtpFlow.signup, dto.otp);
     state = NotifierState.done(
       context.copyWith(

@@ -123,6 +123,7 @@ extension _AccountControlScreens on _AccountPageState {
     String? credentialError;
     await showDialog<void>(
       context: context,
+      barrierColor: BocStagedFocus.barrierColor(BocModalEmphasis.consequential),
       barrierDismissible: false,
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, setDialogState) => Consumer(
@@ -277,6 +278,7 @@ extension _AccountControlScreens on _AccountPageState {
     String? credentialError;
     await showDialog<void>(
       context: context,
+      barrierColor: BocStagedFocus.barrierColor(BocModalEmphasis.consequential),
       barrierDismissible: false,
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, setDialogState) => Consumer(
@@ -475,6 +477,7 @@ extension _AccountControlScreens on _AccountPageState {
     if (!eligibility.canDelete) {
       final moveMoney = await AppConfirmSheet.show(
         context,
+        emphasis: BocModalEmphasis.consequential,
         title: 'Delete account',
         message:
             'You currently have ${eligibility.blockingBalance ?? 'money'} '
@@ -489,6 +492,7 @@ extension _AccountControlScreens on _AccountPageState {
     }
     final confirmed = await AppConfirmSheet.show(
       context,
+      emphasis: BocModalEmphasis.consequential,
       title: 'Delete your account?',
       message:
           'Your account will be closed and you will be signed out. This '
@@ -524,6 +528,7 @@ extension _AccountControlScreens on _AccountPageState {
     ref.invalidate(verifyCurrentPinProvider);
     final verified = await showModalBottomSheet<bool>(
       context: context,
+      barrierColor: BocStagedFocus.barrierColor(BocModalEmphasis.consequential),
       useSafeArea: true,
       isScrollControlled: true,
       builder: (_) => const _DeletionPinSheet(),
@@ -606,6 +611,7 @@ extension _AccountControlScreens on _AccountPageState {
                 title: 'Transactions',
                 subtitle: 'Money in and out of your accounts',
                 value: prefs.transactions,
+                squashMotion: true,
                 onChanged: (value) =>
                     notifier.update(prefs.copyWith(transactions: value)),
               ),
@@ -615,6 +621,7 @@ extension _AccountControlScreens on _AccountPageState {
                 title: 'Savings reminders',
                 subtitle: 'Upcoming auto-saves and goal progress',
                 value: prefs.savingsReminders,
+                squashMotion: true,
                 onChanged: (value) =>
                     notifier.update(prefs.copyWith(savingsReminders: value)),
               ),
@@ -624,6 +631,7 @@ extension _AccountControlScreens on _AccountPageState {
                 title: 'Offers and news',
                 subtitle: 'New products and promotions',
                 value: prefs.marketing,
+                squashMotion: true,
                 onChanged: (value) =>
                     notifier.update(prefs.copyWith(marketing: value)),
               ),
@@ -691,6 +699,7 @@ extension _AccountControlScreens on _AccountPageState {
                 title: 'High contrast',
                 subtitle: 'Darker text and borders',
                 value: prefs.highContrast,
+                squashMotion: true,
                 onChanged: (value) =>
                     notifier.update(prefs.copyWith(highContrast: value)),
               ),
@@ -700,6 +709,7 @@ extension _AccountControlScreens on _AccountPageState {
                 title: 'Bold text',
                 subtitle: 'Make all text bold',
                 value: prefs.boldText,
+                squashMotion: true,
                 onChanged: (value) =>
                     notifier.update(prefs.copyWith(boldText: value)),
               ),

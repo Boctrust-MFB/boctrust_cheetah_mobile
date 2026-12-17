@@ -41,7 +41,11 @@ class BocBackButton extends StatelessWidget {
 
 /// Two or more mutually exclusive options on one track, such as
 /// Phone number / Email or Small / Medium / Large.
-class BocSegmentedControl<T> extends StatelessWidget {
+///
+/// One highlight glides behind equal-width labels. When the labels cannot
+/// fit on one line the control falls back to stacked choices with immediate
+/// selection and no moving highlight.
+class BocSegmentedControl<T> extends StatefulWidget {
   const BocSegmentedControl({
     required this.segments,
     required this.selected,
@@ -54,54 +58,214 @@ class BocSegmentedControl<T> extends StatelessWidget {
   final ValueChanged<T> onChanged;
 
   @override
+  State<BocSegmentedControl<T>> createState() => _BocSegmentedControlState<T>();
+}
+
+class _BocSegmentedControlState<T> extends State<BocSegmentedControl<T>>
+    with SingleTickerProviderStateMixin {
+  // Holds the highlight position in segment-index units, so a rescale of the
+  // text (which never changes the segment fractions) cannot disturb a glide.
+  late final AnimationController _position = AnimationController.unbounded(
+    vsync: this,
+    value: _selectedIndex.toDouble(),
+  );
+  double? _lastWidth;
+  TextDirection? _lastDirection;
+  int? _lastCount;
+  bool _reduceMotion = false;
+  bool _stacked = false;
+
+  int get _selectedIndex {
+    final index = widget.segments.indexWhere(
+      (segment) => segment.value == widget.selected,
+    );
+    return index < 0 ? 0 : index;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _reduceMotion = MediaQuery.disableAnimationsOf(context);
+    if (_reduceMotion) _snap();
+  }
+
+  @override
+  void didUpdateWidget(BocSegmentedControl<T> oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final sameSegments =
+        widget.segments.length == oldWidget.segments.length &&
+        [for (final s in widget.segments) s.value].toString() ==
+            [for (final s in oldWidget.segments) s.value].toString();
+    // A rebuild with nothing changed must not restart a glide in flight.
+    if (sameSegments && oldWidget.selected == widget.selected) return;
+    final target = _selectedIndex.toDouble();
+    if (target == _position.value && !_position.isAnimating) return;
+    if (_reduceMotion ||
+        _stacked ||
+        widget.segments.length != oldWidget.segments.length) {
+      _snap();
+    } else {
+      _position.animateTo(
+        target,
+        duration: BocMotion.fast,
+        curve: BocMotion.curve,
+      );
+    }
+  }
+
+  void _snap() => _position.value = _selectedIndex.toDouble();
+
+  @override
+  void dispose() {
+    _position.dispose();
+    super.dispose();
+  }
+
+  bool _fits(BuildContext context, double segmentWidth, TextStyle? style) {
+    final scaler = MediaQuery.textScalerOf(context);
+    final direction = Directionality.of(context);
+    final available = segmentWidth - 2 * BocSpace.xs;
+    for (final segment in widget.segments) {
+      final painter = TextPainter(
+        text: TextSpan(text: segment.label, style: style),
+        textDirection: direction,
+        textScaler: scaler,
+        maxLines: 1,
+      )..layout();
+      final width = painter.width;
+      painter.dispose();
+      if (width > available) return false;
+    }
+    return true;
+  }
+
+  @override
   Widget build(BuildContext context) {
     final colors = context.bocColors;
     final text = Theme.of(context).textTheme.titleSmall;
+    final direction = Directionality.of(context);
+    final count = widget.segments.length;
+    final radius = BorderRadius.circular(BocRadius.sm);
     return Container(
       constraints: const BoxConstraints(minHeight: 56),
       padding: const EdgeInsets.all(BocSpace.xxs),
-      decoration: BoxDecoration(
-        color: colors.surface,
-        borderRadius: BorderRadius.circular(BocRadius.sm),
-      ),
-      child: Row(
-        children: [
-          for (final segment in segments)
-            Expanded(
-              child: Semantics(
-                button: true,
-                selected: segment.value == selected,
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(BocRadius.sm),
-                  onTap: () => onChanged(segment.value),
-                  child: AnimatedContainer(
-                    duration: BocMotion.fast,
-                    constraints: const BoxConstraints(minHeight: 48),
-                    alignment: Alignment.center,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: BocSpace.xs,
-                      vertical: BocSpace.xs,
+      decoration: BoxDecoration(color: colors.surface, borderRadius: radius),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final width = constraints.maxWidth;
+          final segmentWidth = count == 0 ? 0.0 : width / count;
+          final inTrack = _fits(context, segmentWidth, text);
+          // Snap only on first layout and on a track width, direction or
+          // segment-count change; text scale alone never snaps.
+          final changed =
+              _lastWidth != width ||
+              _lastDirection != direction ||
+              _lastCount != count;
+          _stacked = !inTrack;
+          if ((changed || _stacked) &&
+              _lastWidth != null &&
+              _position.isAnimating) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted) _snap();
+            });
+          }
+          _lastWidth = width;
+          _lastDirection = direction;
+          _lastCount = count;
+
+          Widget item(({T value, String label}) segment, {bool tint = false}) {
+            final isSelected = segment.value == widget.selected;
+            return Semantics(
+              button: true,
+              selected: isSelected,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(
+                  BocRadius.inset(BocRadius.sm, BocSpace.xxs),
+                ),
+                onTap: () => widget.onChanged(segment.value),
+                child: Container(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  alignment: Alignment.center,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: BocSpace.xs,
+                    vertical: BocSpace.xs,
+                  ),
+                  decoration: tint && isSelected
+                      ? BoxDecoration(
+                          color: BocColors.goldLight,
+                          borderRadius: BorderRadius.circular(
+                            BocRadius.inset(BocRadius.sm, BocSpace.xxs),
+                          ),
+                        )
+                      : null,
+                  child: AnimatedDefaultTextStyle(
+                    duration: _reduceMotion || tint
+                        ? Duration.zero
+                        : BocMotion.fast,
+                    curve: BocMotion.curve,
+                    textAlign: TextAlign.center,
+                    style: (text ?? const TextStyle()).copyWith(
+                      color: isSelected ? BocColors.navy : colors.textTertiary,
                     ),
-                    decoration: BoxDecoration(
-                      color: segment.value == selected
-                          ? BocColors.goldLight
-                          : Colors.transparent,
-                      borderRadius: BorderRadius.circular(BocRadius.sm),
-                    ),
-                    child: Text(
-                      segment.label,
-                      textAlign: TextAlign.center,
-                      style: text?.copyWith(
-                        color: segment.value == selected
-                            ? BocColors.navy
-                            : colors.textTertiary,
+                    child: Text(segment.label, textAlign: TextAlign.center),
+                  ),
+                ),
+              ),
+            );
+          }
+
+          if (!inTrack) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final segment in widget.segments)
+                  item(segment, tint: true),
+              ],
+            );
+          }
+          return Stack(
+            children: [
+              Positioned.fill(
+                child: ExcludeSemantics(
+                  child: IgnorePointer(
+                    child: AnimatedBuilder(
+                      animation: _position,
+                      builder: (context, _) => Align(
+                        alignment: AlignmentDirectional.topStart,
+                        child: Transform.translate(
+                          offset: Offset(
+                            (direction == TextDirection.rtl ? -1 : 1) *
+                                _position.value *
+                                segmentWidth,
+                            0,
+                          ),
+                          child: SizedBox(
+                            width: segmentWidth,
+                            height: double.infinity,
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                color: BocColors.goldLight,
+                                borderRadius: BorderRadius.circular(
+                                  BocRadius.inset(BocRadius.sm, BocSpace.xxs),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
-            ),
-        ],
+              Row(
+                children: [
+                  for (final segment in widget.segments)
+                    Expanded(child: item(segment)),
+                ],
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -252,6 +416,7 @@ abstract final class BocUnavailableSheet {
   static Future<void> show(BuildContext context, {String? title}) {
     return showModalBottomSheet<void>(
       context: context,
+      barrierColor: BocStagedFocus.barrierColor(BocModalEmphasis.routine),
       useSafeArea: true,
       isScrollControlled: true,
       builder: (sheetContext) {
@@ -317,6 +482,60 @@ TextSpan moneySpan(String text, {TextStyle? style}) {
   }
   if (start < text.length) children.add(TextSpan(text: text.substring(start)));
   return TextSpan(children: children, style: style);
+}
+
+final _figureRunPattern = RegExp(r'[-+]?\d[\d,]*(?:\.\d+)?%?');
+
+/// [text] as spans, with every number, rate and percentage in the figure
+/// font and the rest in [style]'s own font. For counts and rates; amounts use
+/// [moneySpan].
+TextSpan figureRunSpan(String text, {TextStyle? style}) {
+  final children = <InlineSpan>[];
+  var start = 0;
+  for (final match in _figureRunPattern.allMatches(text)) {
+    if (match.start > start) {
+      children.add(TextSpan(text: text.substring(start, match.start)));
+    }
+    children.add(
+      TextSpan(text: match.group(0), style: const TextStyle().figures),
+    );
+    start = match.end;
+  }
+  if (start < text.length) children.add(TextSpan(text: text.substring(start)));
+  return TextSpan(children: children, style: style);
+}
+
+/// [text] in the figure font inside a slot at least as wide as [reserve], so
+/// a counter changing length (`10` to `9`, `1:00` to `0:59`) does not move the
+/// words around it. The slot grows past [reserve] when [text] is wider, and
+/// never shrinks the text. Pass the surrounding [style] where the span is not
+/// under a [DefaultTextStyle] that carries it. Callers keep the semantic label on the whole line.
+InlineSpan figureSlotSpan(
+  String text, {
+  required String reserve,
+  TextStyle? style,
+}) {
+  final figures = (style ?? const TextStyle()).figures;
+  return WidgetSpan(
+    alignment: PlaceholderAlignment.baseline,
+    baseline: TextBaseline.alphabetic,
+    child: Stack(
+      children: [
+        Visibility(
+          visible: false,
+          maintainSize: true,
+          maintainAnimation: true,
+          maintainState: true,
+          child: Text(
+            reserve,
+            style: figures,
+            textScaler: TextScaler.noScaling,
+          ),
+        ),
+        Text(text, style: figures, textScaler: TextScaler.noScaling),
+      ],
+    ),
+  );
 }
 
 /// A [Text] that sets any naira amount in it in the money font, so amounts

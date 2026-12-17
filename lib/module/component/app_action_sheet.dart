@@ -36,8 +36,13 @@ class AppActionSheet extends StatelessWidget {
     required WidgetBuilder builder,
     bool isDismissible = true,
     bool enableDrag = true,
+
+    /// PIN/OTP, security, freeze, delete and money-moving confirmations must
+    /// pass [BocModalEmphasis.consequential]; the default is routine.
+    BocModalEmphasis emphasis = BocModalEmphasis.routine,
   }) => showModalBottomSheet<T>(
     context: context,
+    barrierColor: BocStagedFocus.barrierColor(emphasis),
     isScrollControlled: true,
     isDismissible: isDismissible,
     enableDrag: enableDrag,
@@ -54,7 +59,10 @@ class AppActionSheet extends StatelessWidget {
     return Material(
       key: const Key('app-action-sheet'),
       color: theme.cardColor,
-      borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+      // Rounded top, square bottom: one contour for the fill and the clip.
+      borderRadius: const BorderRadius.vertical(
+        top: Radius.circular(BocRadius.lg),
+      ),
       clipBehavior: Clip.antiAlias,
       child: ResponsiveContent(
         maxWidth: 560,
@@ -147,16 +155,18 @@ class AppActionSheetOption extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    // One radius for the edge and the ink.
+    final radius = BorderRadius.circular(BocRadius.md);
     return Material(
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: radius,
         child: Container(
           constraints: const BoxConstraints(minHeight: 72),
           decoration: BoxDecoration(
             border: Border.all(color: theme.dividerColor),
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: radius,
           ),
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           child: Row(
@@ -204,9 +214,14 @@ abstract final class AppConfirmSheet {
     required String confirmLabel,
     String cancelLabel = 'Cancel',
     bool destructive = false,
+
+    /// PIN/OTP, security, freeze, delete and money-moving confirmations must
+    /// pass [BocModalEmphasis.consequential]; the default is routine.
+    BocModalEmphasis emphasis = BocModalEmphasis.routine,
   }) async {
     final confirmed = await showModalBottomSheet<bool>(
       context: context,
+      barrierColor: BocStagedFocus.barrierColor(emphasis),
       useSafeArea: true,
       isScrollControlled: true,
       builder: (sheetContext) {

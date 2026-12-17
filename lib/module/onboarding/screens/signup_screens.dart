@@ -11,6 +11,7 @@ import '../../app_flow/app_ui.dart';
 import '../../component/password_strength_component.dart';
 import '../../component/text_fields.dart';
 import '../model/auth_enums.dart';
+import '../provider/signup_cooldown_provider.dart';
 import '../provider/signup_flow_provider.dart';
 import '../provider/test_otp_provider.dart';
 import 'auth_widgets.dart';
@@ -27,7 +28,6 @@ class _VerifyMethodScreenState extends ConsumerState<VerifyMethodScreen> {
   final _identifierController = TextEditingController();
   final _identifierFocus = FocusNode();
   bool _byPhone = true;
-  PhoneVerificationChannel _channel = PhoneVerificationChannel.sms;
 
   @override
   void dispose() {
@@ -38,6 +38,7 @@ class _VerifyMethodScreenState extends ConsumerState<VerifyMethodScreen> {
 
   void _selectMethod({required bool phone}) {
     if (phone == _byPhone) return;
+    ref.read(signupFlowProvider.notifier).clearFieldError();
     final wasTyping = _identifierFocus.hasFocus;
     setState(() {
       _byPhone = phone;
@@ -58,77 +59,86 @@ class _VerifyMethodScreenState extends ConsumerState<VerifyMethodScreen> {
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(signupFlowProvider);
-    return AuthBackScope(
-      fallback: AuthDestination.login,
-      builder: (context, onBack) => AuthPage(
-        title: 'How should we verify you?',
-        subtitle:
-            "Pick one — you'll confirm it with a one-time code in the next step.",
-        onBack: onBack,
-        content: Column(
-          children: [
-            SelectableMethodTile(
-              selected: _byPhone,
-              icon: IconsaxPlusLinear.call,
-              title: 'Phone number',
-              subtitle: 'Code sent via SMS or WhatsApp',
-              onTap: () => _selectMethod(phone: true),
-            ),
-            const SizedBox(height: 12),
-            SelectableMethodTile(
-              selected: !_byPhone,
-              icon: IconsaxPlusLinear.sms,
-              title: 'Email address',
-              subtitle: 'Code sent to your inbox',
-              onTap: () => _selectMethod(phone: false),
-            ),
-            const SizedBox(height: 20),
-            AppTextField(
-              label: _byPhone ? 'Phone number' : 'Email address',
-              controller: _identifierController,
-              focusNode: _identifierFocus,
-              hintText: _byPhone ? '0803 000 0000' : 'you@example.com',
-              keyboardType: _byPhone
-                  ? TextInputType.phone
-                  : TextInputType.emailAddress,
-              inputFormatters: _byPhone
-                  ? [NigerianPhoneInputFormatter()]
-                  : null,
-            ),
-            if (_byPhone) ...[
-              const SizedBox(height: 10),
-              PhoneChannelSelector(
-                value: _channel,
-                onChanged: (channel) => setState(() => _channel = channel),
+    final cooldown = ref.watch(signupCooldownProvider);
+    // Phone errors never render under the email field.
+    final emailError = _byPhone ? null : emailFieldError(state);
+    return CountdownBuilder(
+      until: cooldown.blockedUntil,
+      builder: (context, wait) => AuthBackScope(
+        fallback: AuthDestination.login,
+        builder: (context, onBack) => AuthPage(
+          title: 'How should we verify you?',
+          subtitle:
+              "Pick one — you'll confirm it with a one-time code in the next step.",
+          onBack: onBack,
+          content: Column(
+            children: [
+              SelectableMethodTile(
+                selected: _byPhone,
+                icon: IconsaxPlusLinear.call,
+                title: 'Phone number',
+                subtitle: 'Code sent via SMS',
+                onTap: () => _selectMethod(phone: true),
               ),
+              const SizedBox(height: 12),
+              SelectableMethodTile(
+                selected: !_byPhone,
+                icon: IconsaxPlusLinear.sms,
+                title: 'Email address',
+                subtitle: 'Code sent to your inbox',
+                onTap: () => _selectMethod(phone: false),
+              ),
+              const SizedBox(height: 20),
+              AppTextField(
+                label: _byPhone ? 'Phone number' : 'Email address',
+                controller: _identifierController,
+                focusNode: _identifierFocus,
+                hintText: _byPhone ? '0803 000 0000' : 'you@example.com',
+                keyboardType: _byPhone
+                    ? TextInputType.phone
+                    : TextInputType.emailAddress,
+                inputFormatters: _byPhone
+                    ? [NigerianPhoneInputFormatter()]
+                    : null,
+                onChanged: (_) =>
+                    ref.read(signupFlowProvider.notifier).clearFieldError(),
+              ),
+              if (emailError != null) AuthFieldError(emailError),
+              // The server's rate-limit message shows only while its wait runs.
+              if (state.statusCode != 429 || wait > Duration.zero)
+                AuthStateMessage(state, emailInline: !_byPhone),
+              if (wait > Duration.zero) _CooldownNotice(wait),
             ],
-            AuthStateMessage(state),
-          ],
+          ),
+          buttonLabel: 'Send code',
+          isLoading: state.isLoading,
+          canSubmit: wait <= Duration.zero,
+          footer: const AuthLegalNotice(),
+          onButtonPressed: () async {
+            if (state.isLoading) return;
+            final identifier = _identifierController.text;
+            final valid = _byPhone
+                ? isValidNigerianPhone(identifier)
+                : validators.isEmail(identifier);
+            if (!valid) {
+              ResponseHandler.showInfo(
+                _byPhone
+                    ? 'Enter a valid Nigerian phone number.'
+                    : 'Enter a valid email address.',
+              );
+              return;
+            }
+            final notifier = ref.read(signupFlowProvider.notifier);
+            if (_byPhone) {
+              await notifier.startPhone(
+                identifier,
+                PhoneVerificationChannel.sms,
+              );
+            } else {
+              await notifier.startEmail(identifier);
+            }
+          },
         ),
-        buttonLabel: 'Send code',
-        isLoading: state.isLoading,
-        footer: const AuthLegalNotice(),
-        onButtonPressed: () async {
-          if (state.isLoading) return;
-          final identifier = _identifierController.text;
-          final valid = _byPhone
-              ? isValidNigerianPhone(identifier)
-              : validators.isEmail(identifier);
-          if (!valid) {
-            ResponseHandler.showInfo(
-              _byPhone
-                  ? 'Enter a valid Nigerian phone number.'
-                  : 'Enter a valid email address.',
-            );
-            return;
-          }
-          final notifier = ref.read(signupFlowProvider.notifier);
-          if (_byPhone) {
-            await notifier.startPhone(identifier, _channel);
-          } else {
-            await notifier.startEmail(identifier);
-          }
-        },
       ),
     );
   }
@@ -154,57 +164,100 @@ class _SignupOtpScreenState extends ConsumerState<SignupOtpScreen> {
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(signupFlowProvider);
+    final cooldown = ref.watch(signupCooldownProvider);
     final data = state.data;
-    return AuthBackScope(
-      fallback: AuthDestination.verificationMethod,
-      builder: (context, onBack) => AuthPage(
-        title: 'Enter the code',
-        subtitle: "We sent a 6-digit code to verify it's really you.",
-        onBack: onBack,
-        content: Column(
-          children: [
-            Text(
-              data?.identifier.isNotEmpty == true
-                  ? 'Sent to ${data!.identifier}'
-                  : 'Enter the code sent to your account.',
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-            const SizedBox(height: 20),
-            PinInputField(pinCtrl: _otpController, isActive: !state.isLoading),
-            const SizedBox(height: 10),
-            OtpExpiryLabel(expiresAt: data?.otpExpiresAt),
-            const SizedBox(height: 10),
-            TestOtpBanner(flow: TestOtpFlow.signup, controller: _otpController),
-            const SizedBox(height: 18),
-            TextButton(
-              onPressed: state.isLoading
-                  ? null
-                  : () async {
-                      await ref.read(signupFlowProvider.notifier).resendOtp();
-                      final latest = ref.read(signupFlowProvider);
-                      if (latest.isDone) {
-                        ResponseHandler.showSuccess(
-                          latest.message ?? 'A new code was sent.',
-                        );
-                      }
-                    },
-              child: const Text("Didn't get it? Resend code"),
-            ),
-            AuthStateMessage(state),
-          ],
+    final emailError = data?.identifierType == IdentifierType.email
+        ? emailFieldError(state)
+        : null;
+    // Resend waits for the later of the server's deadline and the 60 second
+    // gap after the last code; verifying a code already sent never waits.
+    final blockedUntil = cooldown.blockedUntil;
+    final resendAt = cooldown.resendAvailableAt;
+    final until = blockedUntil == null
+        ? resendAt
+        : resendAt == null || blockedUntil.isAfter(resendAt)
+        ? blockedUntil
+        : resendAt;
+    return CountdownBuilder(
+      until: until,
+      builder: (context, wait) => AuthBackScope(
+        fallback: AuthDestination.verificationMethod,
+        builder: (context, onBack) => AuthPage(
+          title: 'Enter the code',
+          subtitle: "We sent a 6-digit code to verify it's really you.",
+          onBack: onBack,
+          content: Column(
+            children: [
+              Text(
+                data?.identifier.isNotEmpty == true
+                    ? 'Sent to ${data!.identifier}'
+                    : 'Enter the code sent to your account.',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              // A rejected email belongs to the address shown above; the
+              // customer fixes it by going back to change it.
+              if (emailError != null) AuthFieldError(emailError),
+              const SizedBox(height: 20),
+              PinInputField(
+                pinCtrl: _otpController,
+                isActive: !state.isLoading,
+              ),
+              const SizedBox(height: 10),
+              OtpExpiryLabel(expiresAt: data?.otpExpiresAt),
+              const SizedBox(height: 10),
+              TestOtpBanner(
+                flow: TestOtpFlow.signup,
+                controller: _otpController,
+              ),
+              const SizedBox(height: 18),
+              TextButton(
+                onPressed: state.isLoading || wait > Duration.zero
+                    ? null
+                    : () async {
+                        await ref.read(signupFlowProvider.notifier).resendOtp();
+                        final latest = ref.read(signupFlowProvider);
+                        if (latest.isDone) {
+                          ResponseHandler.showSuccess(
+                            latest.message ?? 'A new code was sent.',
+                          );
+                        }
+                      },
+                child: wait > Duration.zero
+                    ? Semantics(
+                        label: 'Resend code in ${_formatWait(wait)}',
+                        excludeSemantics: true,
+                        child: Text.rich(
+                          TextSpan(
+                            children: [
+                              const TextSpan(text: 'Resend code in '),
+                              // A fixed m:ss slot, so the label holds still.
+                              figureSlotSpan(
+                                _formatWait(wait),
+                                reserve: '0:00',
+                              ),
+                            ],
+                          ),
+                        ),
+                      )
+                    : const Text("Didn't get it? Resend code"),
+              ),
+              if (state.statusCode != 429 || wait > Duration.zero)
+                AuthStateMessage(state, emailInline: emailError != null),
+            ],
+          ),
+          buttonLabel: 'Verify',
+          isLoading: state.isLoading,
+          onButtonPressed: () async {
+            if (state.isLoading) return;
+            if (validators.otp(_otpController.text) != null) {
+              ResponseHandler.showInfo('Enter the 6-digit code.');
+              return;
+            }
+            await ref
+                .read(signupFlowProvider.notifier)
+                .verifyAccount(_otpController.text);
+          },
         ),
-        buttonLabel: 'Verify',
-        isLoading: state.isLoading,
-        onButtonPressed: () async {
-          if (state.isLoading) return;
-          if (validators.otp(_otpController.text) != null) {
-            ResponseHandler.showInfo('Enter the 6-digit code.');
-            return;
-          }
-          await ref
-              .read(signupFlowProvider.notifier)
-              .verifyAccount(_otpController.text);
-        },
       ),
     );
   }
@@ -291,4 +344,28 @@ class _CreatePasswordScreenState extends ConsumerState<CreatePasswordScreen> {
       ),
     );
   }
+}
+
+String _formatWait(Duration wait) {
+  final seconds = (wait.inMilliseconds / 1000).ceil();
+  final minutes = seconds ~/ 60;
+  final rest = (seconds % 60).toString().padLeft(2, '0');
+  return '$minutes:$rest';
+}
+
+/// Tells the customer how long the server asked them to wait.
+class _CooldownNotice extends StatelessWidget {
+  const _CooldownNotice(this.wait);
+
+  final Duration wait;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 14),
+    child: Text(
+      'Try again in ${_formatWait(wait)}.',
+      textAlign: TextAlign.center,
+      style: Theme.of(context).textTheme.bodySmall,
+    ),
+  );
 }
