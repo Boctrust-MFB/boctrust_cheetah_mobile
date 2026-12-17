@@ -47,7 +47,10 @@ double _logicalPageForPixels({
       .clamp(minScrollExtent, maxScrollExtent)
       .toDouble();
   if (b <= a) return k.toDouble();
-  return k + (clamped - a) / (b - a);
+  final result = k + (clamped - a) / (b - a);
+  // Snap float noise at settled pages so p equals i exactly.
+  final rounded = result.roundToDouble();
+  return (result - rounded).abs() < 1e-9 ? rounded : result;
 }
 
 ({double scale, double translateY}) _depthFor(
@@ -166,6 +169,7 @@ class _HomeAccountsCarouselState extends State<HomeAccountsCarousel>
 
   Widget _depthPage(
     PageController controller,
+    List<HomeAccountCarouselPage> pages,
     int i,
     int fallbackIndex,
     bool reducedMotion,
@@ -183,7 +187,7 @@ class _HomeAccountsCarouselState extends State<HomeAccountsCarousel>
             viewportDimension: position.viewportDimension,
             minScrollExtent: position.minScrollExtent,
             maxScrollExtent: position.maxScrollExtent,
-            pageCount: widget.pages.length,
+            pageCount: pages.length,
             fallback: logical,
           );
         }
@@ -270,6 +274,7 @@ class _HomeAccountsCarouselState extends State<HomeAccountsCarousel>
                         alignment: AlignmentDirectional.topStart,
                         child: _depthPage(
                           controller,
+                          pages,
                           i,
                           index,
                           reducedMotion,
