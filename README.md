@@ -27,12 +27,16 @@ tests are kept out of git on purpose (see [Repository rules](#repository-rules))
 ## Setup
 
 1. Install Flutter **3.44.6** (Dart **3.12.2**), the version CI pins; the
-   pubspec constraint is `^3.12.2`. Local development currently runs Flutter
+   Dart SDK constraint is `^3.12.2`. Local development currently runs Flutter
    **3.50.1** (Dart 3.14.0), which reports extra deprecation infos that 3.44.6
    does not, such as the `package:flutter/material.dart` import. 3.50.1 is not
    the CI version, and changing the SDK is a separate decision. For iOS,
    install Xcode (26.6 is used locally) and a simulator. The app supports iOS
    **15.0+**.
+
+   `pubspec.lock` was resolved on Flutter 3.50.1 and needs Flutter 3.47 or
+   newer. On 3.44.6, `flutter pub get` rewrites it; do not commit that
+   rewrite. Aligning the SDK is a separate decision.
 2. Fetch packages and create a local environment file:
 
    ```sh
@@ -567,7 +571,8 @@ logs off the device.
 [`.github/workflows/flutter-quality.yml`](.github/workflows/flutter-quality.yml)
 runs on pull requests and pushes to `main`:
 
-- **analyze:** `dart format --set-exit-if-changed lib` and `flutter analyze`.
+- **analyze:** `dart format --output=none --set-exit-if-changed lib` and
+  `flutter analyze --no-pub`.
 - **ios-build:** a simulator Debug build and an unsigned Release build, then
   checks that CocoaPods and native iOS Dojah have not come back.
 
@@ -581,6 +586,15 @@ flutter analyze --no-pub
 dart format --output=none --set-exit-if-changed lib
 flutter test --no-pub
 ```
+
+On 3.50.1, `flutter analyze --no-pub` passes when it reports no errors or
+warnings; the `package:flutter/material.dart` deprecation infos are expected.
+Or run `flutter analyze --no-pub --no-fatal-infos` locally.
+
+On 3.50.1, the format check flags
+`lib/module/core_banking/screens/interbank_transfer_screen.dart`, because the
+newer formatter lays out one expression differently. Do not reformat it; CI's
+3.44.6 format result is the one that counts.
 
 Tests are local-only (see Repository rules), so CI does not run them.
 
