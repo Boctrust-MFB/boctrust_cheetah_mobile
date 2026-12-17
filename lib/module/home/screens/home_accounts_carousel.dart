@@ -18,6 +18,47 @@ class HomeAccountCarouselPage {
   final bool retainSelectionOnRefresh;
 }
 
+/// Reachable-stop interpolation so the last card (whose raw page is
+/// fractional with padEnds false) reports a whole-number logical page.
+double _logicalPageForPixels({
+  required double pixels,
+  required double viewportDimension,
+  required double minScrollExtent,
+  required double maxScrollExtent,
+  required int pageCount,
+  double fallback = 0,
+}) {
+  final pageExtent = viewportDimension * _HomeAccountsCarouselState._fraction;
+  if (pageCount < 2 ||
+      !pixels.isFinite ||
+      !pageExtent.isFinite ||
+      !minScrollExtent.isFinite ||
+      !maxScrollExtent.isFinite ||
+      pageExtent <= 0 ||
+      maxScrollExtent <= minScrollExtent) {
+    return fallback;
+  }
+  final clamped = pixels.clamp(minScrollExtent, maxScrollExtent).toDouble();
+  if (clamped <= minScrollExtent) return 0;
+  if (clamped >= maxScrollExtent) return (pageCount - 1).toDouble();
+  final k = (pixels / pageExtent).floor().clamp(0, pageCount - 2);
+  final a = (k * pageExtent).clamp(minScrollExtent, maxScrollExtent).toDouble();
+  final b = ((k + 1) * pageExtent)
+      .clamp(minScrollExtent, maxScrollExtent)
+      .toDouble();
+  if (b <= a) return k.toDouble();
+  return k + (clamped - a) / (b - a);
+}
+
+({double scale, double translateY}) _depthFor(
+  double distance, {
+  required bool reducedMotion,
+}) {
+  if (reducedMotion) return (scale: 1.0, translateY: 0.0);
+  final d = distance.isFinite ? distance.abs().clamp(0.0, 1.0) : 0.0;
+  return (scale: 1 - 0.04 * d, translateY: 6 * d);
+}
+
 /// Pages contain presentation only: hidden sizing copies never fetch data.
 class HomeAccountsCarousel extends StatefulWidget {
   const HomeAccountsCarousel({
@@ -38,6 +79,7 @@ class _HomeAccountsCarouselState extends State<HomeAccountsCarousel>
   @override
   bool get wantKeepAlive => true;
   static const _fraction = 0.94;
+  static const _depthPaintAllowance = 8.0;
   late PageController _controller = _newController(0);
   String _selectedId = 'flex';
   int _generation = 0;
@@ -122,6 +164,45 @@ class _HomeAccountsCarouselState extends State<HomeAccountsCarousel>
     ),
   );
 
+  Widget _depthPage(
+    PageController controller,
+    int i,
+    int fallbackIndex,
+    bool reducedMotion,
+    HomeAccountCarouselPage page,
+  ) => AnimatedBuilder(
+    animation: controller,
+    child: _livePage(page),
+    builder: (context, child) {
+      var logical = fallbackIndex.toDouble();
+      if (!reducedMotion && controller.hasClients) {
+        final position = controller.position;
+        if (position.hasPixels && position.hasContentDimensions) {
+          logical = _logicalPageForPixels(
+            pixels: position.pixels,
+            viewportDimension: position.viewportDimension,
+            minScrollExtent: position.minScrollExtent,
+            maxScrollExtent: position.maxScrollExtent,
+            pageCount: widget.pages.length,
+            fallback: logical,
+          );
+        }
+      }
+      final depth = _depthFor(
+        (logical - i).abs(),
+        reducedMotion: reducedMotion,
+      );
+      return Transform.translate(
+        offset: Offset(0, depth.translateY),
+        child: Transform.scale(
+          scale: depth.scale,
+          alignment: Alignment.topCenter,
+          child: child,
+        ),
+      );
+    },
+  );
+
   @override
   Widget build(BuildContext context) {
     super.build(context);
@@ -129,6 +210,8 @@ class _HomeAccountsCarouselState extends State<HomeAccountsCarousel>
     if (pages.length == 1) return _livePage(pages.first);
     final index = _index;
     final generation = _generation;
+    final controller = _controller;
+    final reducedMotion = MediaQuery.disableAnimationsOf(context);
     final colors = context.bocColors;
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -137,27 +220,33 @@ class _HomeAccountsCarouselState extends State<HomeAccountsCarousel>
           builder: (context, constraints) {
             double gap(int i) => i == pages.length - 1 ? 0 : BocSpace.xs;
             return Stack(
-              alignment: Alignment.topLeft,
+              alignment: AlignmentDirectional.topStart,
               children: [
                 SizedBox(width: constraints.maxWidth),
                 for (var i = 0; i < pages.length; i++)
-                  Visibility(
-                    visible: false,
-                    maintainSize: true,
-                    maintainState: true,
-                    maintainAnimation: true,
-                    child: IgnorePointer(
-                      child: ExcludeFocus(
-                        child: ExcludeSemantics(
-                          child: TickerMode(
-                            enabled: false,
-                            child: SizedBox(
-                              width: constraints.maxWidth * _fraction - gap(i),
-                              child: KeyedSubtree(
-                                key: ValueKey(
-                                  'home-account-measure:${pages[i].id}',
+                  Padding(
+                    padding: const EdgeInsets.only(
+                      bottom: _depthPaintAllowance,
+                    ),
+                    child: Visibility(
+                      visible: false,
+                      maintainSize: true,
+                      maintainState: true,
+                      maintainAnimation: true,
+                      child: IgnorePointer(
+                        child: ExcludeFocus(
+                          child: ExcludeSemantics(
+                            child: TickerMode(
+                              enabled: false,
+                              child: SizedBox(
+                                width:
+                                    constraints.maxWidth * _fraction - gap(i),
+                                child: KeyedSubtree(
+                                  key: ValueKey(
+                                    'home-account-measure:${pages[i].id}',
+                                  ),
+                                  child: pages[i].child,
                                 ),
-                                child: pages[i].child,
                               ),
                             ),
                           ),
@@ -168,7 +257,7 @@ class _HomeAccountsCarouselState extends State<HomeAccountsCarousel>
                 Positioned.fill(
                   child: PageView.builder(
                     key: ValueKey(generation),
-                    controller: _controller,
+                    controller: controller,
                     padEnds: false,
                     itemCount: pages.length,
                     onPageChanged: (value) {
@@ -176,10 +265,16 @@ class _HomeAccountsCarouselState extends State<HomeAccountsCarousel>
                       setState(() => _selectedId = pages[value].id);
                     },
                     itemBuilder: (context, i) => Padding(
-                      padding: EdgeInsets.only(right: gap(i)),
+                      padding: EdgeInsetsDirectional.only(end: gap(i)),
                       child: Align(
-                        alignment: Alignment.topLeft,
-                        child: _livePage(pages[i]),
+                        alignment: AlignmentDirectional.topStart,
+                        child: _depthPage(
+                          controller,
+                          i,
+                          index,
+                          reducedMotion,
+                          pages[i],
+                        ),
                       ),
                     ),
                   ),
